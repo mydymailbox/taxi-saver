@@ -1,8 +1,8 @@
-import { CITIES, PLATFORMS, appUrl, storeUrl } from './cities.js?v=6';
-import { cityAt, localTime, autoTraffic, quote, rank, haversineKm } from './fare.js?v=6';
-import { LANGS, dict, pickLang, tr } from './i18n.js?v=6';
-import { display } from './search.js?v=6';
-import { metres, round6, photonLabel, pickAddress } from './geo.js?v=6';
+import { CITIES, PLATFORMS, appUrl, storeUrl } from './cities.js?v=7';
+import { cityAt, localTime, autoTraffic, quote, rank, haversineKm } from './fare.js?v=7';
+import { LANGS, dict, pickLang, tr } from './i18n.js?v=7';
+import { display } from './search.js?v=7';
+import { metres, round6, photonLabel, pickAddress } from './geo.js?v=7';
 
 const $ = s => document.querySelector(s);
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
@@ -210,7 +210,7 @@ let worker, jobs = new Map(), jobId = 0;
 function ask(q) {
   const c = home(), ref = pts.from || gps || { lat: c.center[0], lon: c.center[1] };
   if (!worker) {
-    try { worker = new Worker('worker.js?v=6', { type: 'module' }); } catch { return Promise.resolve({ list: [], en: '' }); }
+    try { worker = new Worker('worker.js?v=7', { type: 'module' }); } catch { return Promise.resolve({ list: [], en: '' }); }
     worker.onmessage = e => { jobs.get(e.data.id)?.(e.data); jobs.delete(e.data.id); };
     worker.onerror = () => { for (const f of jobs.values()) f({ list: [], en: '' }); jobs.clear(); };
   }

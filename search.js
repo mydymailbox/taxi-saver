@@ -69,7 +69,7 @@ export function build(rows, data) {
         for (const w of ws) for (const i of post.get(w) || []) acc.set(i, (acc.get(i) || 0) + idf(w) / sum);
         for (const [i, x] of acc) if (x > .5) hit(i, v * x);
       };
-      for (const ws of g.alt) { byWords(ws, 1); weight = Math.max(weight, ws.reduce((a, w) => a + idf(w), 0)); }
+      for (const ws of g.alt) { byWords(ws, 1); const x = ws.reduce((a, w) => a + idf(w), 0); weight = weight ? Math.min(weight, x) : x; }
       if (g.latin && /^[a-z]/.test(g.raw)) {
         if (gi === groups.length - 1 && g.raw.length > 1) { // 還沒打完的最後一個字
           let lo = 0, hi = vocab.length; while (lo < hi) { const m = lo + hi >> 1; vocab[m] < g.raw ? lo = m + 1 : hi = m; }
