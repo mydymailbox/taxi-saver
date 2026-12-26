@@ -1,16 +1,37 @@
 // 城市、平台與費率。要新增城市，照同樣格式加一筆即可。
 // confidence: official = 平台或政府公布；derived = 由公開資料推算
+// 空格要編成 %20，App 不一定認得「+」
+const query = o => Object.entries(o).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&');
+
 export const PLATFORMS = {
-  uber: { name: 'Uber', color: '#111111',
+  uber: { name: 'Uber', color: '#111111', fills: 'both',
     android: 'com.ubercab', link: (a, b) => 'https://m.uber.com/ul/?' + new URLSearchParams({
       action: 'setPickup',
       'pickup[latitude]': a.lat, 'pickup[longitude]': a.lon, 'pickup[nickname]': a.name,
       'dropoff[latitude]': b.lat, 'dropoff[longitude]': b.lon, 'dropoff[nickname]': b.name }) },
-  grab: { name: 'Grab', color: '#00A94F',
+  // Grab、Bolt 沒有公開文件：Grab 參數取自其報價回應裡的連結，Bolt 參數來自社群範例（上車點只能用目前位置）
+  grab: { name: 'Grab', color: '#00A94F', fills: 'both',
+    scheme: (a, b) => 'grab://open?' + query({ screenType: 'BOOKING',
+      pickUpLatitude: a.lat, pickUpLongitude: a.lon, pickUpAddress: a.name,
+      dropOffLatitude: b.lat, dropOffLongitude: b.lon, dropOffAddress: b.name }),
     android: 'com.grabtaxi.passenger', ios: 'https://apps.apple.com/th/app/grab-superapp/id647268330' },
-  bolt: { name: 'Bolt', color: '#2B8659',
+  bolt: { name: 'Bolt', color: '#2B8659', fills: 'to',
+    scheme: (a, b) => 'taxify://action/bookaride?' + query({ pickup: 'my_location',
+      dropoff_latitude: b.lat, dropoff_longitude: b.lon, dropoff_title: b.name }),
     android: 'ee.mtakso.client', ios: 'https://apps.apple.com/app/bolt/id675033630' },
 };
+
+export const storeUrl = (p, os) => os === 'ios' ? p.ios : 'https://play.google.com/store/apps/details?id=' + p.android;
+
+// 直接開 App 的網址。Android 沒安裝時由系統轉到商店；iOS 沒有這種機制，畫面上另外放商店連結
+export function appUrl(p, a, b, os) {
+  if (p.link) return p.link(a, b);
+  if (os === 'desktop') return storeUrl(p, os);
+  const url = p.scheme(a, b);
+  if (os === 'ios') return url;
+  const [scheme, rest] = url.split('://');
+  return `intent://${rest}#Intent;scheme=${scheme};package=${p.android};S.browser_fallback_url=${encodeURIComponent(storeUrl(p, os))};end`;
+}
 
 // 分段里程：[上限公里, 每公里價]
 const grabBangkok = { type: 'tiers', base: 45, baseKm: 2, tiers: [[6, 8], [40, 7], [Infinity, 10]] };

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CITIES } from '../cities.js';
+import { CITIES, PLATFORMS, appUrl } from '../cities.js';
 import { distanceFare, quote, rank, cityAt, autoTraffic, localTime } from '../fare.js';
 import { dict } from '../i18n.js';
 const [bkk, tpe] = CITIES;
@@ -51,4 +51,18 @@ test('四種語言的文字都齊全', () => {
   const keys = Object.keys(dict.en).sort();
   for (const l of Object.keys(dict)) assert.deepEqual(Object.keys(dict[l]).sort(), keys, l);
   for (const c of CITIES) for (const p of c.places) assert.equal(p.length, 6);
+});
+test('開啟 App 的連結帶入起訖點', () => {
+  const a = { lat: 13.81, lon: 100.6, name: 'Soi 1 & Rd' }, b = { lat: 13.7267, lon: 100.5108, name: 'ICONSIAM 暹羅' };
+  const grab = new URL(appUrl(PLATFORMS.grab, a, b, 'ios'));
+  assert.equal(grab.protocol, 'grab:');
+  assert.equal(grab.searchParams.get('pickUpLatitude'), '13.81'); assert.equal(grab.searchParams.get('pickUpAddress'), a.name);
+  assert.equal(grab.searchParams.get('dropOffLongitude'), '100.5108'); assert.equal(grab.searchParams.get('dropOffAddress'), b.name);
+  const bolt = appUrl(PLATFORMS.bolt, a, b, 'ios');
+  assert.ok(bolt.startsWith('taxify://action/bookaride?pickup=my_location&dropoff_latitude=13.7267&dropoff_longitude=100.5108&'));
+  assert.ok(!bolt.includes('+') && !bolt.includes(' '));
+  const intent = appUrl(PLATFORMS.bolt, a, b, 'android');
+  assert.match(intent, /^intent:\/\/action\/bookaride\?.*#Intent;scheme=taxify;package=ee\.mtakso\.client;S\.browser_fallback_url=https%3A.*;end$/);
+  assert.match(appUrl(PLATFORMS.grab, a, b, 'desktop'), /^https:\/\/play\.google\.com/);
+  assert.match(appUrl(PLATFORMS.uber, a, b, 'ios'), /^https:\/\/m\.uber\.com\/ul\//);
 });

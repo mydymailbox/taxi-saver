@@ -1,6 +1,6 @@
-import { CITIES, PLATFORMS } from './cities.js';
-import { cityAt, localTime, autoTraffic, quote, rank, haversineKm } from './fare.js';
-import { LANGS, dict, pickLang, tr } from './i18n.js?v=2';
+import { CITIES, PLATFORMS, appUrl, storeUrl } from './cities.js?v=3';
+import { cityAt, localTime, autoTraffic, quote, rank, haversineKm } from './fare.js?v=3';
+import { LANGS, dict, pickLang, tr } from './i18n.js?v=3';
 
 const $ = s => document.querySelector(s);
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
@@ -191,12 +191,23 @@ async function updateRoute() {
 function msg(key) { msgKey = key; $('#msg').hidden = !key; $('#msg').textContent = key ? t(key) : ''; }
 function toast(s) { const n = $('#toast'); n.textContent = s; n.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => n.hidden = true, 3500); }
 
-function openApp(id) {
+const os = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) ? 'ios'
+  : /Android/.test(navigator.userAgent) ? 'android' : 'desktop';
+
+// 用真正的連結而不是程式跳轉，手機瀏覽器才會穩定地開啟 App
+function openLink(id, className) {
+  const p = PLATFORMS[id], a = { ...pts.from, name: nameOf(pts.from) }, b = { ...pts.to, name: nameOf(pts.to) };
+  const n = el('a', { className, href: appUrl(p, a, b, os), textContent: t('open', { p: p.name }) });
+  if (p.link || os === 'desktop') { n.target = '_blank'; n.rel = 'noopener'; }
+  if (!p.link) n.onclick = () => { navigator.clipboard?.writeText(b.name).then(() => toast(t('copied'))).catch(() => {}); };
+  return n;
+}
+
+function openHint(id) {
   const p = PLATFORMS[id];
-  if (p.link) return window.open(p.link({ ...pts.from, name: nameOf(pts.from) }, { ...pts.to, name: nameOf(pts.to) }), '_blank', 'noopener');
-  navigator.clipboard?.writeText(nameOf(pts.to)).then(() => toast(t('copied'))).catch(() => {});
-  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  window.open(ios ? p.ios : 'https://play.google.com/store/apps/details?id=' + p.android, '_blank', 'noopener');
+  const n = el('p', { className: 'hint', textContent: p.link || os !== 'desktop' ? t(p.fills === 'both' ? 'fillBoth' : 'fillTo', { p: p.name }) : t('phoneOnly') });
+  if (!p.link && os !== 'desktop') n.append(' ', el('a', { href: storeUrl(p, os), target: '_blank', rel: 'noopener', textContent: t('store') }));
+  return n;
 }
 
 function renderTraffic() {
@@ -228,8 +239,7 @@ function render() {
     el('div', { className: 'fare' }, el('small', { textContent: city.symbol }), Math.round(best.price).toLocaleString('en-US')));
   if (next) win.append(el('p', { textContent: r.gap ? t(r.allActual ? 'saveReal' : 'save', { p: PLATFORMS[next.id].name, x: money(r.gap) }) : t('same') }));
   if (r.close) win.append(el('p', { textContent: t('close') }));
-  win.append(el('button', { type: 'button', className: 'go', textContent: t('open', { p: PLATFORMS[best.id].name }), onclick: () => openApp(best.id) }));
-  if (PLATFORMS[best.id].link) win.append(el('p', { className: 'hint', textContent: t('openUber') }));
+  win.append(openLink(best.id, 'go'), openHint(best.id));
 
   const rides = r.list.map(x => {
     const p = PLATFORMS[x.id], inp = el('input', { id: 'actual-' + x.id, type: 'number', inputMode: 'decimal', min: 1, placeholder: t('enter'), value: x.actual ?? '' });
@@ -240,7 +250,8 @@ function render() {
       el('div', { className: 'row' }, el('span', { className: 'name', textContent: p.name }), el('span', { className: 'price', textContent: money(x.price) })),
       el('div', { className: 'row sub' }, el('span', { textContent: x.service }), el('span', { textContent: t(x.actual != null ? 'realTag' : 'est') })),
       el('div', { className: 'sub', textContent: x.actual != null ? '' : t('range', { a: money(x.low), b: money(x.high) }) + ' · ' + t(x.confidence) }),
-      el('div', { className: 'act' }, el('label', {}, city.symbol, inp), el('button', { type: 'button', textContent: t('open', { p: p.name }), onclick: () => openApp(x.id) })));
+      el('div', { className: 'act' }, el('label', {}, city.symbol, inp), openLink(x.id, 'open')));
+    if (x.id !== best.id) card.append(openHint(x.id));
     card.style.setProperty('--c', p.color); return card;
   });
   const taxi = el('div', { className: 'ride' },
