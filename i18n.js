@@ -1,0 +1,91 @@
+export const LANGS = { 'zh-Hant': '繁體中文', en: 'English', th: 'ไทย', ja: '日本語' };
+const T = {
+  'zh-Hant': {
+    title: '計程車省省吧', from: '上車地點', to: '目的地', fromPh: '輸入地點，或使用定位', toPh: '你要去哪裡？',
+    locate: '使用我的位置', swap: '上下車對調', clear: '清除', myPos: '我的位置', pinned: '地圖上的點', popular: '常用地點',
+    traffic: '路況', auto: '自動', quiet: '順暢', normal: '一般', peak: '尖峰／下雨',
+    start: '填好上車地點和目的地，就會自動比價。', tapMap: '也可以直接點地圖選點。',
+    cheapestEst: '估計最便宜', cheapestReal: '實際最便宜', cheapestMix: '目前最便宜', save: '比 {p} 省約 {x}', saveReal: '比 {p} 省 {x}',
+    close: '兩家差距不到一成，建議兩個 App 都看一下再叫車。', same: '兩家價格相同',
+    est: '估計', range: '可能落在 {a}–{b}', realTag: '你填的實際價', official: '依公布費率', derived: '由公開資料推算',
+    enter: '填入 App 顯示的價格', open: '開啟 {p}', copied: '已複製目的地，到 App 貼上即可', openUber: '起訖點會自動帶入',
+    trip: '{km} 公里・約 {min} 分鐘', roughTrip: '路線服務沒有回應，距離以直線粗估', taxiRef: '路邊計程車（跳表參考）', taxiCheaper: '跳表可能更便宜',
+    source: '費率來源', uberTH: 'Uber 在泰國沒有服務', grabTW: 'Grab 在台灣沒有服務',
+    disclaimer: '這裡是依公開費率算出的估計價，不是平台的即時報價。實際價格會因供需、優惠碼而不同。', tolls: '未含過路費。', extra: '已含夜間或春節加成 {x}。',
+    unsupported: '上車地點不在支援範圍。目前支援曼谷都會區和台北、新北、基隆。',
+    far: '兩點距離太遠或太近，無法估價。', noRoute: '找不到可以開車的路線。',
+    noResult: '找不到這個地點，換個名稱或直接點地圖。', searchFail: '搜尋暫時無法使用，請點地圖選點。', searchAlt: '搜尋沒有回應，改用備援搜尋「{q}」', searching: '搜尋中…', calc: '計算中…',
+    geoDenied: '沒有定位權限。請在瀏覽器設定開啟，或手動輸入地點。', geoFail: '暫時抓不到位置，請手動輸入地點。',
+    install: '安裝 App', iosHelp: '在 Safari 點「分享」，再選「加入主畫面」，就能像 App 一樣使用。', otherHelp: '打開瀏覽器選單，選「安裝應用程式」或「加到主畫面」。', ok: '知道了',
+    offline: '目前離線，無法搜尋地點或規劃路線。', lang: '語言',
+  },
+  en: {
+    title: 'Taxi Saver', from: 'Pickup', to: 'Destination', fromPh: 'Enter a place or use your location', toPh: 'Where to?',
+    locate: 'Use my location', swap: 'Swap pickup and destination', clear: 'Clear', myPos: 'My location', pinned: 'Point on map', popular: 'Popular places',
+    traffic: 'Traffic', auto: 'Auto', quiet: 'Light', normal: 'Normal', peak: 'Rush / rain',
+    start: 'Set a pickup and a destination to compare fares.', tapMap: 'You can also tap the map.',
+    cheapestEst: 'Likely cheapest', cheapestReal: 'Cheapest', cheapestMix: 'Cheapest so far', save: 'About {x} less than {p}', saveReal: '{x} less than {p}',
+    close: 'Less than 10% apart. Check both apps before you book.', same: 'Same price',
+    est: 'Estimate', range: 'Could be {a}–{b}', realTag: 'Price you entered', official: 'From published rates', derived: 'Derived from public data',
+    enter: 'Price shown in the app', open: 'Open {p}', copied: 'Destination copied. Paste it in the app.', openUber: 'Pickup and destination are filled in',
+    trip: '{km} km · about {min} min', roughTrip: 'Routing is not responding, so distance is a rough guess', taxiRef: 'Street taxi (meter, for reference)', taxiCheaper: 'The meter may be cheaper',
+    source: 'Rate source', uberTH: 'Uber does not operate in Thailand', grabTW: 'Grab does not operate in Taiwan',
+    disclaimer: 'These are estimates from public rates, not live quotes. Actual prices vary with demand and promo codes.', tolls: 'Tolls not included.', extra: 'Includes a night or holiday surcharge of {x}.',
+    unsupported: 'Pickup is outside the supported area: Greater Bangkok, and Taipei, New Taipei and Keelung.',
+    far: 'The two points are too far apart or too close to price.', noRoute: 'No driving route found.',
+    noResult: 'No match. Try another name or tap the map.', searchFail: 'Search is unavailable. Tap the map instead.', searchAlt: 'Search did not respond. Try backup search for “{q}”', searching: 'Searching…', calc: 'Calculating…',
+    geoDenied: 'Location is blocked. Allow it in your browser settings, or type a place.', geoFail: 'Could not get your location. Type a place instead.',
+    install: 'Install app', iosHelp: 'In Safari, tap Share, then Add to Home Screen.', otherHelp: 'Open the browser menu and choose Install app or Add to Home screen.', ok: 'Got it',
+    offline: 'You are offline. Search and routing need a connection.', lang: 'Language',
+  },
+  th: {
+    title: 'แท็กซี่ประหยัด', from: 'จุดรับ', to: 'ปลายทาง', fromPh: 'พิมพ์สถานที่ หรือใช้ตำแหน่งของคุณ', toPh: 'จะไปที่ไหน',
+    locate: 'ใช้ตำแหน่งของฉัน', swap: 'สลับจุดรับและปลายทาง', clear: 'ล้าง', myPos: 'ตำแหน่งของฉัน', pinned: 'จุดบนแผนที่', popular: 'สถานที่ยอดนิยม',
+    traffic: 'การจราจร', auto: 'อัตโนมัติ', quiet: 'คล่องตัว', normal: 'ปกติ', peak: 'เร่งด่วน / ฝนตก',
+    start: 'ใส่จุดรับและปลายทางเพื่อเปรียบเทียบราคา', tapMap: 'หรือแตะบนแผนที่เพื่อเลือกจุด',
+    cheapestEst: 'น่าจะถูกที่สุด', cheapestReal: 'ถูกที่สุด', cheapestMix: 'ถูกที่สุดตอนนี้', save: 'ถูกกว่า {p} ประมาณ {x}', saveReal: 'ถูกกว่า {p} {x}',
+    close: 'ราคาต่างกันไม่ถึง 10% ควรเช็กทั้งสองแอปก่อนเรียกรถ', same: 'ราคาเท่ากัน',
+    est: 'ประมาณการ', range: 'อาจอยู่ที่ {a}–{b}', realTag: 'ราคาที่คุณกรอก', official: 'ตามอัตราที่ประกาศ', derived: 'คำนวณจากข้อมูลสาธารณะ',
+    enter: 'ราคาที่แสดงในแอป', open: 'เปิด {p}', copied: 'คัดลอกปลายทางแล้ว นำไปวางในแอปได้เลย', openUber: 'กรอกจุดรับและปลายทางให้อัตโนมัติ',
+    trip: '{km} กม. · ประมาณ {min} นาที', roughTrip: 'ระบบเส้นทางไม่ตอบสนอง ระยะทางเป็นค่าประมาณคร่าว ๆ', taxiRef: 'แท็กซี่มิเตอร์ (อ้างอิง)', taxiCheaper: 'มิเตอร์อาจถูกกว่า',
+    source: 'ที่มาของอัตรา', uberTH: 'Uber ไม่มีบริการในประเทศไทย', grabTW: 'Grab ไม่มีบริการในไต้หวัน',
+    disclaimer: 'ราคานี้คำนวณจากอัตราสาธารณะ ไม่ใช่ราคาจริงจากแอป ราคาจริงขึ้นอยู่กับความต้องการและโค้ดส่วนลด', tolls: 'ไม่รวมค่าทางด่วน', extra: 'รวมค่าบริการกลางคืนหรือเทศกาล {x}',
+    unsupported: 'จุดรับอยู่นอกพื้นที่ รองรับกรุงเทพฯ และปริมณฑล กับไทเป นิวไทเป และจีหลง',
+    far: 'ระยะทางไกลหรือใกล้เกินไป ประเมินราคาไม่ได้', noRoute: 'ไม่พบเส้นทางสำหรับรถยนต์',
+    noResult: 'ไม่พบสถานที่ ลองชื่ออื่นหรือแตะแผนที่', searchFail: 'ค้นหาไม่ได้ชั่วคราว กรุณาแตะแผนที่', searchAlt: 'การค้นหาไม่ตอบสนอง ลองค้นหาสำรอง “{q}”', searching: 'กำลังค้นหา…', calc: 'กำลังคำนวณ…',
+    geoDenied: 'ไม่ได้รับสิทธิ์ตำแหน่ง เปิดในการตั้งค่าเบราว์เซอร์ หรือพิมพ์สถานที่', geoFail: 'หาตำแหน่งไม่ได้ กรุณาพิมพ์สถานที่',
+    install: 'ติดตั้งแอป', iosHelp: 'ใน Safari แตะ “แชร์” แล้วเลือก “เพิ่มไปยังหน้าจอโฮม”', otherHelp: 'เปิดเมนูเบราว์เซอร์ แล้วเลือก “ติดตั้งแอป” หรือ “เพิ่มลงในหน้าจอหลัก”', ok: 'เข้าใจแล้ว',
+    offline: 'คุณออฟไลน์อยู่ การค้นหาและเส้นทางต้องใช้อินเทอร์เน็ต', lang: 'ภาษา',
+  },
+  ja: {
+    title: 'タクシー節約', from: '乗車地', to: '目的地', fromPh: '場所を入力、または現在地を使用', toPh: 'どこへ行きますか？',
+    locate: '現在地を使う', swap: '乗車地と目的地を入れ替え', clear: '消去', myPos: '現在地', pinned: '地図上の地点', popular: 'よく使う場所',
+    traffic: '道路状況', auto: '自動', quiet: '空いている', normal: '普通', peak: '混雑・雨',
+    start: '乗車地と目的地を入れると、料金を自動で比較します。', tapMap: '地図をタップして選ぶこともできます。',
+    cheapestEst: '最安の見込み', cheapestReal: '最安', cheapestMix: '現時点の最安', save: '{p} より約 {x} お得', saveReal: '{p} より {x} お得',
+    close: '差は1割未満です。両方のアプリを確認してから呼んでください。', same: '同じ料金',
+    est: '概算', range: '{a}〜{b} の可能性', realTag: '入力した実際の料金', official: '公表料金で計算', derived: '公開情報から推計',
+    enter: 'アプリに表示された料金', open: '{p} を開く', copied: '目的地をコピーしました。アプリに貼り付けてください。', openUber: '乗車地と目的地は自動入力されます',
+    trip: '{km} km・約 {min} 分', roughTrip: '経路サービスが応答しないため、距離は大まかな推定です', taxiRef: '流しのタクシー（メーター参考）', taxiCheaper: 'メーターの方が安い可能性あり',
+    source: '料金の出典', uberTH: 'Uber はタイでは利用できません', grabTW: 'Grab は台湾では利用できません',
+    disclaimer: '公開料金から計算した概算で、各社のリアルタイム料金ではありません。実際の料金は需要やクーポンで変わります。', tolls: '通行料は含みません。', extra: '夜間・祝日の加算 {x} を含みます。',
+    unsupported: '乗車地が対象エリア外です。対応エリアはバンコク首都圏と、台北・新北・基隆です。',
+    far: '距離が遠すぎるか近すぎるため、計算できません。', noRoute: '車で行ける経路が見つかりません。',
+    noResult: '見つかりません。別の名前で試すか、地図をタップしてください。', searchFail: '検索を利用できません。地図をタップしてください。', searchAlt: '検索が応答しません。予備の検索で「{q}」を探す', searching: '検索中…', calc: '計算中…',
+    geoDenied: '位置情報が許可されていません。ブラウザの設定で許可するか、場所を入力してください。', geoFail: '現在地を取得できません。場所を入力してください。',
+    install: 'アプリを追加', iosHelp: 'Safari の「共有」から「ホーム画面に追加」を選んでください。', otherHelp: 'ブラウザのメニューから「アプリをインストール」または「ホーム画面に追加」を選んでください。', ok: 'OK',
+    offline: 'オフラインです。検索と経路には接続が必要です。', lang: '言語',
+  },
+};
+export function pickLang() {
+  const q = new URLSearchParams(location.search).get('lang');
+  let saved; try { saved = localStorage.getItem('lang'); } catch {}
+  for (const l of [q, saved, ...navigator.languages]) {
+    if (!l) continue;
+    const hit = Object.keys(LANGS).find(k => k === l || k.slice(0, 2) === l.slice(0, 2).toLowerCase());
+    if (hit) return hit;
+  }
+  return 'en';
+}
+export const dict = T;
+export const tr = (lang, key, v = {}) => (T[lang][key] ?? T.en[key] ?? key).replace(/\{(\w+)\}/g, (_, k) => v[k] ?? '');
