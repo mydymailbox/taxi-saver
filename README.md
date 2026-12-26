@@ -4,7 +4,7 @@
 
 - 本機執行：`npm start`；測試：`npm test`
 - 費率、城市、常用地點都在 `cities.js`；文字在 `i18n.js`
-- 改檔後把 `sw.js` 的版本號加一
+- 改檔後把 `sw.js` 的版本號，以及 `index.html`、`app.js` 裡的 `?v=` 一起加一
 - 地圖與路線：OpenStreetMap；搜尋：Photon，備援 Nominatim。三者都是免費公共服務，流量大時要換成自有或付費服務
 
 ## 為什麼不是即時報價

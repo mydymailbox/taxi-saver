@@ -30,6 +30,14 @@ form{position:relative;background:var(--panel);border-radius:14px;margin-top:-36
 #list li small{display:block;color:var(--mute);font-size:13px}
 #list li.head,#list li.note{color:var(--mute);font-size:13px;cursor:default;min-height:0;padding-block:6px}
 #list li[aria-selected=true],#list li[role=option]:hover{background:var(--bg)}
+#list .bar{display:flex;gap:8px;padding:8px 12px;cursor:default}
+.bar button{min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:10px;background:none;font-weight:600}
+.bar button:first-child{flex:1}
+@media (max-width:859px){
+ .searching #map,.searching #traffic,.searching #result,.searching #msg{display:none}
+ .searching form{margin-top:0;box-shadow:none}
+ .searching #list{max-height:none;overflow:visible}
+}
 #msg{margin:12px 0 0;padding:10px 14px;border-radius:10px;background:var(--panel);border:1px solid var(--taxi)}
 fieldset{border:0;margin:16px 0 0;padding:0;min-width:0}
 legend{font-size:13px;color:var(--mute);padding:0 0 4px}
@@ -38,6 +46,9 @@ legend{font-size:13px;color:var(--mute);padding:0 0 4px}
 .seg button[aria-pressed=true]{background:var(--panel);font-weight:700}
 #result{margin-top:16px}
 .empty{color:var(--mute)}
+h2{font-size:15px;margin:16px 0 8px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{min-height:44px;padding:6px 14px;border:1px solid var(--line);border-radius:22px;background:var(--panel);text-align:start}
 .meter{background:var(--ink);color:#fff;border-radius:14px;padding:16px;border-bottom:6px solid var(--taxi)}
 .meter .top{display:flex;justify-content:space-between;gap:12px;font-size:14px;color:#C5CBD3}
 .meter .who{font-size:26px;font-weight:800;line-height:1.2;margin-top:6px}

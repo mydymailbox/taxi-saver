@@ -3,6 +3,7 @@ const T = {
   'zh-Hant': {
     title: '計程車省省吧', from: '上車地點', to: '目的地', fromPh: '輸入地點，或使用定位', toPh: '你要去哪裡？',
     locate: '使用我的位置', swap: '上下車對調', clear: '清除', myPos: '我的位置', pinned: '地圖上的點', popular: '常用地點',
+    pickMap: '在地圖上選', cancel: '取消',
     traffic: '路況', auto: '自動', quiet: '順暢', normal: '一般', peak: '尖峰／下雨',
     start: '填好上車地點和目的地，就會自動比價。', tapMap: '也可以直接點地圖選點。',
     cheapestEst: '估計最便宜', cheapestReal: '實際最便宜', cheapestMix: '目前最便宜', save: '比 {p} 省約 {x}', saveReal: '比 {p} 省 {x}',
@@ -22,6 +23,7 @@ const T = {
   en: {
     title: 'Taxi Saver', from: 'Pickup', to: 'Destination', fromPh: 'Enter a place or use your location', toPh: 'Where to?',
     locate: 'Use my location', swap: 'Swap pickup and destination', clear: 'Clear', myPos: 'My location', pinned: 'Point on map', popular: 'Popular places',
+    pickMap: 'Pick on map', cancel: 'Cancel',
     traffic: 'Traffic', auto: 'Auto', quiet: 'Light', normal: 'Normal', peak: 'Rush / rain',
     start: 'Set a pickup and a destination to compare fares.', tapMap: 'You can also tap the map.',
     cheapestEst: 'Likely cheapest', cheapestReal: 'Cheapest', cheapestMix: 'Cheapest so far', save: 'About {x} less than {p}', saveReal: '{x} less than {p}',
@@ -41,6 +43,7 @@ const T = {
   th: {
     title: 'แท็กซี่ประหยัด', from: 'จุดรับ', to: 'ปลายทาง', fromPh: 'พิมพ์สถานที่ หรือใช้ตำแหน่งของคุณ', toPh: 'จะไปที่ไหน',
     locate: 'ใช้ตำแหน่งของฉัน', swap: 'สลับจุดรับและปลายทาง', clear: 'ล้าง', myPos: 'ตำแหน่งของฉัน', pinned: 'จุดบนแผนที่', popular: 'สถานที่ยอดนิยม',
+    pickMap: 'เลือกบนแผนที่', cancel: 'ยกเลิก',
     traffic: 'การจราจร', auto: 'อัตโนมัติ', quiet: 'คล่องตัว', normal: 'ปกติ', peak: 'เร่งด่วน / ฝนตก',
     start: 'ใส่จุดรับและปลายทางเพื่อเปรียบเทียบราคา', tapMap: 'หรือแตะบนแผนที่เพื่อเลือกจุด',
     cheapestEst: 'น่าจะถูกที่สุด', cheapestReal: 'ถูกที่สุด', cheapestMix: 'ถูกที่สุดตอนนี้', save: 'ถูกกว่า {p} ประมาณ {x}', saveReal: 'ถูกกว่า {p} {x}',
@@ -60,6 +63,7 @@ const T = {
   ja: {
     title: 'タクシー節約', from: '乗車地', to: '目的地', fromPh: '場所を入力、または現在地を使用', toPh: 'どこへ行きますか？',
     locate: '現在地を使う', swap: '乗車地と目的地を入れ替え', clear: '消去', myPos: '現在地', pinned: '地図上の地点', popular: 'よく使う場所',
+    pickMap: '地図で選ぶ', cancel: 'キャンセル',
     traffic: '道路状況', auto: '自動', quiet: '空いている', normal: '普通', peak: '混雑・雨',
     start: '乗車地と目的地を入れると、料金を自動で比較します。', tapMap: '地図をタップして選ぶこともできます。',
     cheapestEst: '最安の見込み', cheapestReal: '最安', cheapestMix: '現時点の最安', save: '{p} より約 {x} お得', saveReal: '{p} より {x} お得',
