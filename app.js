@@ -1,44 +1,113 @@
-import { CITIES, PLATFORMS, appUrl, storeUrl } from './cities.js?v=4';
-import { cityAt, localTime, autoTraffic, quote, rank, haversineKm } from './fare.js?v=4';
-import { LANGS, dict, pickLang, tr } from './i18n.js?v=4';
+import { CITIES, PLATFORMS, appUrl, storeUrl } from './cities.js?v=5';
+import { cityAt, localTime, autoTraffic, quote, rank, haversineKm } from './fare.js?v=5';
+import { LANGS, dict, pickLang, tr } from './i18n.js?v=5';
+import { metres, round6, photonLabel, pickAddress } from './geo.js?v=5';
 
 const $ = s => document.querySelector(s);
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
+const icon = id => { const n = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), u = document.createElementNS('http://www.w3.org/2000/svg', 'use'); u.setAttribute('href', '#i-' + id); n.append(u); return n; };
 const langIdx = () => Object.keys(LANGS).indexOf(lang);
 
 let lang = pickLang();
 const t = (k, v) => tr(lang, k, v);
-const pts = { from: null, to: null };   // {lat, lon, name, key?, place?}
+const pts = { from: null, to: null };   // {lat, lon, name, key?, place?, acc?}
 let route = null, traffic = 'auto', actual = {}, side = 'from', routeSeq = 0, searchSeq = 0, opts = [], active = -1, installEvt = null, msgKey = null, busy = false;
+let gps = null, chosen = null, picking = null, opened = null;   // gps：最近一次定位 {lat, lon, acc, at}
 
 // ---------- 地圖 ----------
 const map = L.map('map', { zoomControl: false }).setView(CITIES[0].center, 12);
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(map);
 map.attributionControl.setPrefix(false).setPosition('topright');
-const marks = {}; let line = null, mapSide = null;
-map.on('click', e => { const s = mapSide || (!pts.from ? 'from' : !pts.to ? 'to' : side); mapSide = null; finish(); setPoint(s, { lat: e.latlng.lat, lon: e.latlng.lng, key: 'pinned' }, true); });
+const marks = {}; let line = null;
+map.on('click', e => {
+  if (picking) return map.panTo(e.latlng);
+  const s = !pts.from ? 'from' : !pts.to ? 'to' : side;
+  finish(); startPick(s, { lat: e.latlng.lat, lon: e.latlng.lng });
+});
 
+const wide = matchMedia('(min-width:860px)');
+// 只在沒被面板蓋住的範圍內顯示
+function show(points, maxZoom) {
+  const h = map.getSize().y, main = $('main').offsetTop;
+  const cover = wide.matches ? 40 : Math.max(h - main, 0) + 24;
+  map.fitBounds(L.latLngBounds(points), { paddingTopLeft: [40, wide.matches ? 40 : 84], paddingBottomRight: [40, Math.min(cover, h - 150)], maxZoom, animate: false });
+}
 function drawMap() {
   for (const s of ['from', 'to']) {
     marks[s]?.remove(); marks[s] = null;
-    if (pts[s]) marks[s] = L.marker([pts[s].lat, pts[s].lon], { icon: L.divIcon({ className: 'pin ' + s, iconSize: [20, 20] }), keyboard: false }).addTo(map);
+    if (pts[s] && picking !== s) marks[s] = L.marker([pts[s].lat, pts[s].lon], { icon: L.divIcon({ className: 'pin ' + s, iconSize: [22, 22] }), keyboard: false })
+      .on('click', () => { if (!picking) startPick(s); }).addTo(map);
   }
   line?.remove(); line = null;
-  if (route?.coords) line = L.polyline(route.coords, { color: '#0B63CE', weight: 5, opacity: .85 }).addTo(map);
+  if (picking) return;
+  if (route?.coords) line = L.polyline(route.coords, { color: '#0B63CE', weight: 5, opacity: .9 }).addTo(map);
   const p = ['from', 'to'].filter(s => pts[s]).map(s => [pts[s].lat, pts[s].lon]);
-  if (p.length === 2) map.fitBounds(line ? line.getBounds() : p, { paddingTopLeft: [30, 30], paddingBottomRight: [30, 56], animate: false });
-  else if (p.length) map.setView(p[0], 14, { animate: false });
+  if (p.length === 2) show([...p, ...(route?.coords || [])], 16);
+  else if (p.length) show(p, 16);
+  else show([home().center], 12);
 }
+
+// ---------- 地圖選點：全螢幕地圖，圖釘固定在中央 ----------
+let pickPoint = null, pickTimer, pickSeq = 0, circle = null;
+function startPick(s, at) {
+  picking = s; side = s;
+  document.body.classList.add('picking'); $('#pick').hidden = false;
+  $('#ptitle').textContent = t('dragMap'); $('#pok').textContent = t(s === 'from' ? 'okFrom' : 'okTo');
+  map.invalidateSize({ animate: false }); drawMap();
+  const p = at || pts[s];
+  // 已有名稱的點先沿用；地圖真的移動過才重新查地址
+  pickPoint = !at && pts[s] ? pts[s] : null;
+  const c = p || pts[s === 'from' ? 'to' : 'from'] || { lat: home().center[0], lon: home().center[1] };
+  map.setView([c.lat, c.lon], p ? 18 : pts.from || pts.to ? 15 : 13, { animate: false });
+  if (gps && s === 'from') circle = L.circle([gps.lat, gps.lon], { radius: gps.acc, color: '#0B63CE', weight: 1, fillOpacity: .12, interactive: false }).addTo(map);
+  $('#stage').style.setProperty('--card', $('#pick').offsetHeight + 'px');
+  if (!pickPoint) moved(); else if (pickPoint === pts[s]) showPick();
+}
+function showPick() {
+  const p = pickPoint;
+  $('#pname').textContent = p ? nameOf(p) : t('finding');
+  $('#psub').textContent = !p ? '' : p.near ? t('near', { p: p.near }) : p.sub || '';
+  $('#stage').style.setProperty('--card', $('#pick').offsetHeight + 'px');
+}
+// 相差不到 1 公尺視為沒有移動（縮放時中心會有微小誤差）
+function moved() {
+  if (!picking) return;
+  const c = map.getCenter(), at = { lat: c.lat, lon: c.lng };
+  if (pickPoint && metres(pickPoint, at) < 1) return;
+  const p = pickPoint = round6({ ...at, key: 'pinned' }), seq = ++pickSeq;
+  $('#pname').textContent = t('finding'); $('#psub').textContent = '';
+  clearTimeout(pickTimer);
+  pickTimer = setTimeout(async () => { await lookup(p); if (seq === pickSeq && pickPoint === p && picking) showPick(); }, 450);
+}
+map.on('moveend', moved);
+function endPick(save) {
+  const s = picking, p = pickPoint; if (!s) return;
+  picking = null; pickPoint = null; pickSeq++; clearTimeout(pickTimer); circle?.remove(); circle = null;
+  document.body.classList.remove('picking'); $('#pick').hidden = true; scrollTo(0, 0);
+  map.invalidateSize({ animate: false });
+  if (save && p && p !== pts[s]) setPoint(s, p, !p.name); else drawMap();
+}
+$('#pok').onclick = () => endPick(true);
+$('#pback').onclick = () => endPick(false);
+$('#zin').onclick = () => map.setZoomAround(map.getCenter(), map.getZoom() + 1);
+$('#zout').onclick = () => map.setZoomAround(map.getCenter(), map.getZoom() - 1);
+$('#here').onclick = async () => { const g = await locate($('#here')); if (g && picking) map.setView([g.lat, g.lon], 18, { animate: false }); };
+addEventListener('keydown', e => { if (e.key === 'Escape' && picking) endPick(false); });
 
 // ---------- 地點 ----------
 const nameOf = p => !p ? '' : p.place ? p.place[langIdx()] : p.name || t(p.key || 'pinned');
 
 function setPoint(s, p, reverse) {
-  pts[s] = p; route = null; actual = {}; msg(null);
+  pts[s] = p = p && round6(p); route = null; actual = {}; chosen = null; msg(null);
   side = s === 'from' ? 'to' : s;
   $('#' + s).value = nameOf(p);
   drawMap(); updateRoute();
-  if (p && reverse) reverseName(s, p);
+  if (p && reverse) lookup(p).then(() => {
+    if (pts[s] !== p) return;
+    if (document.activeElement !== $('#' + s)) $('#' + s).value = nameOf(p);
+    if (document.activeElement?.closest('.act')) return;
+    render();
+  });
 }
 
 async function getJSON(url, ms = 9000) {
@@ -47,31 +116,47 @@ async function getJSON(url, ms = 9000) {
   return r.json();
 }
 const photonLang = () => lang === 'en' ? '&lang=en' : '';
-function photonLabel(f) {
-  const a = f.properties, main = a.name || [a.street, a.housenumber].filter(Boolean).join(' ');
-  const sub = [a.name && a.street, a.district, a.city, a.country].filter((x, i, l) => x && x !== main && l.indexOf(x) === i).join(', ');
-  return { name: main || sub, sub };
-}
-async function reverseName(s, p) {
+// 補上地址文字；座標維持使用者選的位置，不跟著地址移動
+async function lookup(p) {
   try {
-    const d = await getJSON(`https://photon.komoot.io/reverse?lat=${p.lat}&lon=${p.lon}&layer=house&layer=street${photonLang()}`);
-    if (pts[s] !== p || !d.features[0]) return;
-    p.name = photonLabel(d.features[0]).name;
-    if (document.activeElement !== $('#' + s)) $('#' + s).value = nameOf(p);
-    render();
-  } catch { /* 名稱查不到就維持「地圖上的點」 */ }
+    const d = await getJSON(`https://photon.komoot.io/reverse?lat=${p.lat}&lon=${p.lon}&limit=15&radius=0.3&layer=house&layer=street${photonLang()}`);
+    const a = pickAddress(d.features, p);
+    if (a) Object.assign(p, a);
+  } catch { /* 查不到就維持「地圖上的點」 */ }
 }
 
-$('#locate').onclick = () => {
-  if (!navigator.geolocation) return msg('geoFail');
-  $('#locate').disabled = true;
-  navigator.geolocation.getCurrentPosition(
-    g => { $('#locate').disabled = false; finish(); setPoint('from', { lat: g.coords.latitude, lon: g.coords.longitude, key: 'myPos' }, true); },
-    e => { $('#locate').disabled = false; msg(e.code === 1 ? 'geoDenied' : 'geoFail'); },
-    { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 });
-};
+// 連續定位數秒，取誤差最小的一筆
+function locate(btn) {
+  if (!navigator.geolocation) { toast(t('geoFail')); return Promise.resolve(null); }
+  btn.disabled = true; btn.classList.add('wait');
+  return new Promise(done => {
+    let best = null, id = null, timer = null, over = false;
+    const end = err => {
+      if (over) return; over = true;
+      if (id != null) navigator.geolocation.clearWatch(id);
+      clearTimeout(timer); btn.disabled = false; btn.classList.remove('wait');
+      if (best) gps = best; else toast(t(err?.code === 1 ? 'geoDenied' : 'geoFail'));
+      done(best);
+    };
+    timer = setTimeout(end, 15000);
+    id = navigator.geolocation.watchPosition(g => {
+      const c = g.coords;
+      if (!best) { clearTimeout(timer); timer = setTimeout(end, 5000); }
+      if (!best || c.accuracy < best.acc) best = { lat: c.latitude, lon: c.longitude, acc: Math.round(c.accuracy), at: Date.now() };
+      if (best.acc <= 15) end();
+    }, e => { if (e.code === 1 || !best) end(e); }, { enableHighAccuracy: true, timeout: 14000, maximumAge: 0 });
+    if (over) navigator.geolocation.clearWatch(id);
+  });
+}
+async function useHere(btn = $('#locate'), s = 'from') {
+  const g = await locate(btn); if (!g) return;
+  finish(); setPoint(s, { lat: g.lat, lon: g.lon, key: 'myPos', acc: g.acc }, true);
+  // 誤差太大時直接請使用者對準，避免叫車到錯的地方
+  if (g.acc > 50) { startPick(s); toast(t('weakGps', { m: g.acc })); }
+}
+$('#locate').onclick = () => useHere();
 $('#swap').onclick = () => {
-  finish(); [pts.from, pts.to] = [pts.to, pts.from]; route = null; actual = {}; msg(null);
+  finish(); [pts.from, pts.to] = [pts.to, pts.from]; route = null; actual = {}; chosen = null; msg(null);
   for (const s of ['from', 'to']) $('#' + s).value = nameOf(pts[s]);
   drawMap(); updateRoute();
 };
@@ -83,37 +168,49 @@ let timer;
 function closeList() { $('#list').hidden = true; opts = []; active = -1; clearTimeout(timer); searchSeq++; for (const s of ['from', 'to']) { $('#' + s).setAttribute('aria-expanded', 'false'); $('#' + s).removeAttribute('aria-activedescendant'); } }
 function showList(items, note, head) {
   opts = items; active = -1;
-  const ul = $('#list'); ul.replaceChildren();
-  const s = side, bar = el('li', { className: 'bar' },
-    el('button', { type: 'button', textContent: t('pickMap'), onclick: () => { mapSide = s; finish(); msg('tapMap'); } }),
-    el('button', { type: 'button', textContent: t('cancel'), onclick: finish }));
-  bar.setAttribute('role', 'presentation'); ul.append(bar);
+  const ul = $('#list'), s = side; ul.replaceChildren();
+  $('#sback span').textContent = t(s);
+  const act = (ic, text, fn) => { const li = el('li', { className: 'do', onclick: fn, tabIndex: 0 }, icon(ic), el('span', {}, text)); li.setAttribute('role', 'button'); li.onkeydown = e => { if (e.key === 'Enter') fn(); }; return li; };
+  ul.append(act('locate', t('locate'), () => useHere($('#locate'), s)), act('map', t('pickMap'), () => { finish(); startPick(s); }));
   if (head) ul.append(el('li', { className: 'head', textContent: head }));
   items.forEach((o, i) => {
-    const li = el('li', { id: 'o' + i }, o.label); li.setAttribute('role', 'option'); li.setAttribute('aria-selected', 'false');
-    if (o.sub) li.append(el('small', { textContent: o.sub }));
+    const txt = el('span', {}, o.label), li = el('li', { id: 'o' + i }, icon(o.recent ? 'clock' : 'pin'), txt); li.setAttribute('role', 'option'); li.setAttribute('aria-selected', 'false');
+    if (o.sub) txt.append(el('small', { textContent: o.sub }));
+    const ref = s === 'to' ? pts.from || gps : gps;
+    if (o.point && ref) li.append(el('em', { textContent: dist(metres(ref, o.point)) }));
     li.onmousedown = e => e.preventDefault(); li.onclick = () => choose(o); ul.append(li);
   });
   if (note) ul.append(el('li', { className: 'note', textContent: note }));
   ul.hidden = false; $('#' + side).setAttribute('aria-expanded', 'true');
 }
-function choose(o) { if (o.run) return o.run(); const s = side; setPoint(s, o.point); finish(); }
+const dist = m => m < 1000 ? Math.round(m / 10) * 10 + ' m' : (m / 1000).toFixed(m < 10000 ? 1 : 0) + ' km';
+function choose(o) { if (o.run) return o.run(); const s = side; if (!o.point.place) remember(o); setPoint(s, o.point); finish(); }
+// 最近選過的地點只存在這支手機
+function recent() { try { return JSON.parse(localStorage.getItem('recent') || '[]').filter(o => Number.isFinite(o.point?.lat) && Number.isFinite(o.point?.lon) && typeof o.label === 'string'); } catch { return []; } }
+function remember({ label, sub, point }) {
+  try { localStorage.setItem('recent', JSON.stringify([{ label, sub, point: { lat: point.lat, lon: point.lon, name: point.name }, recent: true }, ...recent().filter(o => o.label !== label || o.sub !== sub)].slice(0, 5))); } catch {}
+}
+const starters = () => [...recent(), ...local('')];
 // 離開搜尋：收起清單，把沒選定的文字還原
 function finish() {
+  const was = document.body.classList.contains('searching');
   closeList(); clearTimeout(finish.h); document.body.classList.remove('searching');
   for (const s of ['from', 'to']) { $('#' + s).value = nameOf(pts[s]); $('#' + s).blur(); }
-  map.invalidateSize({ animate: false }); if (pts.from || pts.to) drawMap();
+  if (was) drawMap();
 }
+$('#sback').onclick = finish;
 const local = q => {
   const cs = q ? CITIES : [home()], n = q.toLowerCase();
   return cs.flatMap(c => c.places).filter(p => !q || p.slice(0, 4).some(x => x.toLowerCase().includes(n)))
     .map(p => ({ label: p[langIdx()], point: { lat: p[4], lon: p[5], place: p } }));
 };
 async function search(q) {
-  const seq = ++searchSeq, near = local(q).slice(0, 4), [lat, lon] = pts.from ? [pts.from.lat, pts.from.lon] : home().center;
+  const seq = ++searchSeq, near = local(q).slice(0, 4), ref = pts.from || gps, [lat, lon] = ref ? [ref.lat, ref.lon] : home().center;
+  // 只找城市周邊約 150 公里，避免跳出外國同名地點
+  const { box: [s, w, n, e] } = home(), bbox = [w - 1, s - 1.2, e + 1, n + 1.2].map(x => x.toFixed(2)).join(',');
   showList(near, t('searching'));
   try {
-    const d = await getJSON(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=7&lat=${lat}&lon=${lon}${photonLang()}`);
+    const d = await getJSON(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=10&lat=${lat}&lon=${lon}&bbox=${bbox}${photonLang()}`);
     if (seq !== searchSeq) return;
     const seen = new Set(), found = d.features.map(f => { const l = photonLabel(f), [x, y] = f.geometry.coordinates; return { label: l.name, sub: l.sub, point: { lat: y, lon: x, name: l.name } }; })
       .filter(o => o.label && !seen.has(o.label + o.sub) && seen.add(o.label + o.sub));
@@ -139,13 +236,13 @@ async function searchAlt(q) {
 for (const s of ['from', 'to']) {
   const inp = $('#' + s);
   inp.onfocus = () => {
-    if (side !== s || $('#list').hidden) { side = s; inp.select(); showList(local(''), '', t('popular')); }
+    if (side !== s || $('#list').hidden) { side = s; inp.select(); showList(starters(), '', t(recent().length ? 'recentPop' : 'popular')); }
     // 等點擊事件結束再改版面，避免 iOS 點到位移後的元素
     clearTimeout(finish.h); finish.h = setTimeout(() => { document.body.classList.add('searching'); scrollTo(0, 0); }, 80);
   };
   inp.oninput = () => {
     clearTimeout(timer); searchSeq++; const q = inp.value.trim();
-    if (!q) { if (pts[s]) { pts[s] = null; route = null; actual = {}; routeSeq++; busy = false; msg(null); drawMap(); render(); } return showList(local(''), '', t('popular')); }
+    if (!q) { if (pts[s]) { pts[s] = null; route = null; actual = {}; chosen = null; routeSeq++; busy = false; msg(null); drawMap(); render(); } return showList(starters(), '', t(recent().length ? 'recentPop' : 'popular')); }
     showList(local(q).slice(0, 4), t('searching'));
     if (q.length > 1) timer = setTimeout(() => search(q), 350); else showList(local(q));
   };
@@ -162,7 +259,7 @@ for (const s of ['from', 'to']) {
 $('#form').onsubmit = e => e.preventDefault();
 document.querySelectorAll('.field').forEach(f => f.addEventListener('click', e => { if (!e.target.closest('button,input')) $('#' + f.dataset.side).focus(); }));
 // 手機收起鍵盤會觸發 blur，所以不能靠 blur 關清單；只有桌機點外面、或用 Tab 離開才關
-document.addEventListener('pointerdown', e => { if (!$('#list').hidden && matchMedia('(min-width:860px)').matches && !$('#form').contains(e.target) && !$('#map').contains(e.target)) finish(); });
+document.addEventListener('pointerdown', e => { if (!$('#list').hidden && wide.matches && !$('#form').contains(e.target) && !$('#map').contains(e.target)) finish(); });
 $('#form').addEventListener('focusout', e => { if (e.relatedTarget && !$('#form').contains(e.relatedTarget)) finish(); });
 
 // ---------- 路線 ----------
@@ -174,15 +271,17 @@ async function updateRoute() {
   if (!cityAt(a)) { msg('unsupported'); return render(); }
   if (line > 150 || line < 0.1) { msg('far'); return render(); }
   busy = true; render();
-  let r;
+  let r, snap;
   try {
     const d = await getJSON(`https://routing.openstreetmap.de/routed-car/route/v1/driving/${a.lon},${a.lat};${b.lon},${b.lat}?overview=simplified&geometries=geojson`);
+    snap = d.waypoints?.map(w => w.distance);
     r = { km: d.routes[0].distance / 1000, min: d.routes[0].duration / 60, coords: d.routes[0].geometry.coordinates.map(([x, y]) => [y, x]) };
   } catch (e) {
     r = /HTTP 400/.test(e.message) ? null : { km: line * 1.35, min: line * 1.35 / 35 * 60, rough: true };
   }
   if (seq !== routeSeq) return;
-  busy = false; route = r;
+  if (r && snap) r.snap = snap;
+  busy = false; route = r; document.body.classList.toggle('priced', !!r);
   msg(!r ? 'noRoute' : r.rough ? 'roughTrip' : null);
   drawMap(); render();
 }
@@ -194,18 +293,34 @@ function toast(s) { const n = $('#toast'); n.textContent = s; n.hidden = false; 
 const os = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) ? 'ios'
   : /Android/.test(navigator.userAgent) ? 'android' : 'desktop';
 
+// 給叫車 App 的名稱：常用地點用當地 App 找得到的寫法，沒有地址就給座標，不傳「我的位置」
+const appName = p => p.place ? p.place[p.lat > 20 ? 0 : 1] : p.name || `${p.lat}, ${p.lon}`;
+
 // 用真正的連結而不是程式跳轉，手機瀏覽器才會穩定地開啟 App
 function openLink(id, className) {
-  const p = PLATFORMS[id], a = { ...pts.from, name: nameOf(pts.from) }, b = { ...pts.to, name: nameOf(pts.to) };
+  const p = PLATFORMS[id], a = { ...pts.from, name: appName(pts.from) }, b = { ...pts.to, name: appName(pts.to) };
   const n = el('a', { className, href: appUrl(p, a, b, os), textContent: t('open', { p: p.name }) });
   if (p.link || os === 'desktop') { n.target = '_blank'; n.rel = 'noopener'; }
-  if (!p.link) n.onclick = () => { navigator.clipboard?.writeText(b.name).then(() => toast(t('copied'))).catch(() => {}); };
+  // Bolt 只收目的地：上車點不同時，改複製上車點讓使用者貼上
+  const far = p.fills === 'to' && !samePickup();
+  if (!p.link) n.onclick = () => { opened = id; navigator.clipboard?.writeText(far ? a.name : b.name).then(() => toast(t(far ? 'copiedFrom' : 'copied'))).catch(() => {}); };
+  else n.onclick = () => { opened = id; };
   return n;
 }
+const fresh = () => gps && Date.now() - gps.at < 3e5;
+const gap = () => fresh() ? metres(gps, pts.from) : null;
+const samePickup = () => { const g = gap(); return g != null && g <= 100; };
+// 從叫車 App 回來時，直接打開填價格的欄位
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden || !opened || !route) return;
+  chosen = opened; opened = null; render(); toast(t('backAsk'));
+});
 
 function openHint(id) {
-  const p = PLATFORMS[id];
-  const n = el('p', { className: 'hint', textContent: p.link || os !== 'desktop' ? t(p.fills === 'both' ? 'fillBoth' : 'fillTo', { p: p.name }) : t('phoneOnly') });
+  const p = PLATFORMS[id], phone = p.link || os !== 'desktop', g = gap();
+  let key = p.fills === 'both' ? 'fillBoth' : 'fillTo', v = { p: p.name }, warn = false;
+  if (p.fills === 'to' && g != null) { key = g <= 100 ? 'fillSame' : 'fillFar'; warn = g > 100; v.x = dist(Math.max(g, 10)); }
+  const n = el('p', { className: 'hint' + (phone && warn ? ' warn' : ''), textContent: phone ? t(key, v) : t('phoneOnly') });
   if (!p.link && os !== 'desktop') n.append(' ', el('a', { href: storeUrl(p, os), target: '_blank', rel: 'noopener', textContent: t('store') }));
   return n;
 }
@@ -217,55 +332,65 @@ function renderTraffic() {
   }));
 }
 
+// 已選好的點可以再對準；定位誤差也寫在這裡
+function renderTune() {
+  const box = $('#tune'); box.replaceChildren();
+  for (const s of ['from', 'to']) if (pts[s]) box.append(el('button', { type: 'button', onclick: () => startPick(s), textContent: t(s === 'from' ? 'tuneFrom' : 'tuneTo') + (s === 'from' && pts.from.acc ? ` (±${pts.from.acc} m)` : '') }));
+  box.hidden = !box.children.length;
+}
+
 function render() {
-  const box = $('#result');
+  const box = $('#result'); renderTune();
+  $('#traffic').hidden = !route; $('#foot').replaceChildren();
+  document.body.classList.toggle('priced', !!route || busy);
   if (!route) {
     const need = !pts.to ? 'to' : !pts.from ? 'from' : null;
-    box.replaceChildren(el('p', { className: 'empty', textContent: busy ? t('calc') : msgKey && !need ? '' : `${t('start')} ${t('tapMap')}` }));
-    // 不用打字也能選：直接列出常用地點
-    if (need) box.append(el('h2', { textContent: `${t(need)}：${t('popular')}` }), el('div', { className: 'chips' }, ...local('').map(o =>
-      el('button', { type: 'button', textContent: o.label, onclick: () => { setPoint(need, o.point); scrollTo(0, 0); } }))));
+    if (busy) return box.replaceChildren(el('p', { className: 'lead', textContent: t('calc') }), el('div', { className: 'load' }), el('div', { className: 'load' }));
+    if (!need) return box.replaceChildren();
+    // 不用打字也能選：直接列出最近和常用地點
+    box.replaceChildren(el('p', { className: 'lead', textContent: t(pts.to ? 'needFrom' : 'start') }), el('h2', { textContent: t(recent().length ? 'recentPop' : 'popular') }),
+      el('ul', { className: 'places' }, ...starters().map(o => el('li', {}, el('button', { type: 'button', onclick: () => { setPoint(need, o.point); scrollTo(0, 0); } }, icon(o.recent ? 'clock' : 'pin'), el('span', {}, o.label, o.sub ? el('span', { className: 'sub', textContent: o.sub }) : ''))))));
     return;
   }
   const city = cityAt(pts.from), level = traffic === 'auto' ? autoTraffic(localTime(city.tz)) : traffic;
   const q = quote(city, route.km, route.min, level), r = rank(q.rides, actual), best = r.list[0], next = r.list[1];
   const money = n => city.symbol + Math.round(n).toLocaleString('en-US');
-  const mixed = !r.allActual && r.list.some(x => x.actual != null);
+  const mixed = !r.allActual && r.list.some(x => x.actual != null), sel = r.list.find(x => x.id === chosen) || best;
 
-  const win = el('div', { className: 'meter' },
-    el('div', { className: 'top' }, el('span', { textContent: t(r.allActual ? 'cheapestReal' : mixed ? 'cheapestMix' : 'cheapestEst') }),
-      el('span', { textContent: t('trip', { km: route.km.toFixed(1), min: q.min }) })),
-    el('div', { className: 'who', textContent: PLATFORMS[best.id].name }),
-    el('div', { className: 'fare' }, el('small', { textContent: city.symbol }), Math.round(best.price).toLocaleString('en-US')));
-  if (next) win.append(el('p', { textContent: r.gap ? t(r.allActual ? 'saveReal' : 'save', { p: PLATFORMS[next.id].name, x: money(r.gap) }) : t('same') }));
-  if (r.close) win.append(el('p', { textContent: t('close') }));
-  win.append(openLink(best.id, 'go'), openHint(best.id));
-
+  const sum = el('div', { className: 'sum' }, el('b', { textContent: t('choose') }), el('span', { textContent: t('trip', { km: route.km.toFixed(1), min: q.min }) }));
   const rides = r.list.map(x => {
-    const p = PLATFORMS[x.id], inp = el('input', { id: 'actual-' + x.id, type: 'number', inputMode: 'decimal', min: 1, placeholder: t('enter'), value: x.actual ?? '' });
-    inp.setAttribute('aria-label', `${p.name} ${t('enter')}`);
-    inp.onchange = () => { actual[x.id] = +inp.value; render(); };
-    inp.onkeydown = e => { if (e.key === 'Enter') inp.blur(); };
-    const card = el('div', { className: 'ride' },
-      el('div', { className: 'row' }, el('span', { className: 'name', textContent: p.name }), el('span', { className: 'price', textContent: money(x.price) })),
-      el('div', { className: 'row sub' }, el('span', { textContent: x.service }), el('span', { textContent: t(x.actual != null ? 'realTag' : 'est') })),
-      el('div', { className: 'sub', textContent: x.actual != null ? '' : t('range', { a: money(x.low), b: money(x.high) }) + ' · ' + t(x.confidence) }),
-      el('div', { className: 'act' }, el('label', {}, city.symbol, inp), openLink(x.id, 'open')));
-    if (x.id !== best.id) card.append(openHint(x.id));
-    if (x.note) card.append(el('p', { className: 'hint', textContent: t(x.note) }));
-    card.style.setProperty('--c', p.color); return card;
+    const p = PLATFORMS[x.id], on = x === sel, tag = x !== best ? t(x.actual != null ? 'realTag' : 'est') : t(r.allActual ? 'cheapestReal' : mixed ? 'cheapestMix' : 'cheapestEst');
+    const head = el('button', { type: 'button', className: 'pickride', onclick: () => { chosen = x.id; render(); } },
+      el('span', { className: 'logo', textContent: p.name[0] }),
+      el('span', {}, el('span', { className: 'name', textContent: p.name }), el('span', { className: 'sub', textContent: x === best && next ? (r.gap ? t(r.allActual ? 'saveReal' : 'save', { p: PLATFORMS[next.id].name, x: money(r.gap) }) : t('same')) : x.service })),
+      el('span', { className: 'price' }, money(x.price), el('small', { className: x === best ? 'save' : '', textContent: tag })));
+    head.setAttribute('aria-pressed', on);
+    const card = el('div', { className: 'ride' + (on ? ' on' : '') }, head); card.dataset.id = x.id;
+    card.style.setProperty('--c', p.color);
+    return card;
   });
-  const taxi = el('div', { className: 'ride' },
-    el('div', { className: 'row' }, el('b', { textContent: t('taxiRef') }), el('span', { className: 'price', textContent: money(q.taxi.mid) })),
-    el('div', { className: 'sub', textContent: t('range', { a: money(q.taxi.low), b: money(q.taxi.high) }) + (q.taxi.mid < best.price ? ' · ' + t('taxiCheaper') : '') }));
-  const off = q.unavailable.map(u => el('div', { className: 'ride off', textContent: t(u.reason) }));
+  // 選定平台的細節與實際價格欄，放在「開啟」按鈕下方
+  const p = PLATFORMS[sel.id], inp = el('input', { id: 'actual-' + sel.id, type: 'number', inputMode: 'decimal', min: 1, placeholder: t('enter', { p: p.name }), value: sel.actual ?? '' });
+  inp.setAttribute('aria-label', t('enter', { p: p.name }));
+  inp.onchange = () => { actual[sel.id] = +inp.value; chosen = null; render(); };
+  inp.onkeydown = e => { if (e.key === 'Enter') inp.blur(); };
+  const more = el('div', { className: 'more' }, el('label', { className: 'act' }, city.symbol, inp));
+  if (sel.actual == null) more.append(el('p', { textContent: `${sel.service} · ${t('range', { a: money(sel.low), b: money(sel.high) })} · ${t(sel.confidence)}` }));
+  if (sel.note) more.append(el('p', { textContent: t(sel.note) }));
+  const kids = [sum, ...rides];
+  if (r.close) kids.push(el('p', { className: 'hint', textContent: t('close') }));
+  kids.push(openLink(sel.id, 'go'), openHint(sel.id), more);
+  // 選的點離車道太遠，司機可能停在別條路
+  const off = route.snap && [['from', route.snap[0]], ['to', route.snap[1]]].find(([s, d]) => d > 80 && !pts[s].place);
+  if (off) kids.push(el('p', { className: 'hint warn', textContent: t('offRoad', { p: t(off[0]), x: dist(off[1]) }) }));
+  kids.push(el('div', { className: 'plain' }, el('span', {}, el('b', { textContent: t('taxiRef') }), el('span', { className: 'sub', textContent: t('range', { a: money(q.taxi.low), b: money(q.taxi.high) }) + (q.taxi.mid < best.price ? ' · ' + t('taxiCheaper') : '') })), el('span', { className: 'price', textContent: money(q.taxi.mid) })));
+  box.replaceChildren(...kids);
 
   const src = el('p', { textContent: t('source') + ' ' });
   const links = [...q.rides.map(x => [PLATFORMS[x.id].name, x.source]), ['Taxi', q.taxi.source]];
   links.forEach(([n, href], i) => src.append(i ? ' · ' : '', el('a', { href, target: '_blank', rel: 'noopener', textContent: n })));
   const sep = lang === 'zh-Hant' || lang === 'ja' ? '' : ' ';
-  const foot = el('div', { className: 'foot' }, el('p', { textContent: [t('disclaimer'), city.tolls && t('tolls'), q.extra && t('extra', { x: money(q.extra) })].filter(Boolean).join(sep) }), src);
-  box.replaceChildren(win, ...rides, taxi, ...off, foot);
+  $('#foot').append(el('p', { textContent: [t('disclaimer'), city.tolls && t('tolls'), q.extra && t('extra', { x: money(q.extra) }), ...q.unavailable.map(u => t(u.reason) + (sep ? '.' : '。'))].filter(Boolean).join(sep) }), src);
 }
 
 function applyLang() {
@@ -274,24 +399,26 @@ function applyLang() {
   document.querySelectorAll('[data-ph]').forEach(n => n.placeholder = t(n.dataset.ph));
   document.querySelectorAll('[data-label]').forEach(n => { n.setAttribute('aria-label', t(n.dataset.label)); n.title = t(n.dataset.label); });
   for (const s of ['from', 'to']) $('#' + s).value = nameOf(pts[s]);
-  $('#lang').setAttribute('aria-label', t('lang'));
-  msg(msgKey); renderTraffic(); render();
+    msg(msgKey); renderTraffic(); render();
 }
 $('#lang').append(...Object.entries(LANGS).map(([k, v]) => el('option', { value: k, textContent: v })));
 $('#lang').value = lang;
 $('#lang').onchange = e => { lang = e.target.value; try { localStorage.setItem('lang', lang); } catch {} finish(); applyLang(); };
 
-// ---------- 安裝 ----------
+// ---------- 設定與安裝 ----------
 const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-$('#install').hidden = !!standalone;
+$('#inst').hidden = !!standalone;
+$('#menu').onclick = () => $('#dlg').showModal();
+$('#close').onclick = () => $('#dlg').close();
+$('#dlg').onclick = e => { if (e.target === $('#dlg')) $('#dlg').close(); };
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; });
-addEventListener('appinstalled', () => $('#install').hidden = true);
+addEventListener('appinstalled', () => $('#inst').hidden = true);
 $('#install').onclick = () => {
   if (installEvt) { installEvt.prompt(); installEvt = null; return; }
-  $('#dlg p').textContent = t(/iPhone|iPad|iPod/.test(navigator.userAgent) ? 'iosHelp' : 'otherHelp'); $('#dlg').showModal();
+  const p = $('#inst p'); p.textContent = t(os === 'ios' ? 'iosHelp' : 'otherHelp'); p.hidden = false;
 };
-$('#dlg button').onclick = () => $('#dlg').close();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 
-map.setView(home().center, 12);
-applyLang();
+applyLang(); drawMap();
+// 之前已允許定位就直接帶入上車點；沒允許過則等使用者按按鈕，不主動跳出詢問
+navigator.permissions?.query({ name: 'geolocation' }).then(p => { if (p.state === 'granted' && !pts.from) return locate($('#locate')).then(g => { if (g && !pts.from && !picking && !document.body.classList.contains('searching')) { setPoint('from', { lat: g.lat, lon: g.lon, key: 'myPos', acc: g.acc }, true); } }); }).catch(() => {});

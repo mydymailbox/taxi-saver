@@ -5,45 +5,87 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>計程車省省吧</title>
 <meta name="description" content="比較 Uber、Grab、Bolt 的估計車資，找出最便宜的叫車平台。">
-<meta name="theme-color" content="#15171C">
+<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme:light)">
+<meta name="theme-color" content="#16181D" media="(prefers-color-scheme:dark)">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <meta name="apple-mobile-web-app-title" content="省省吧">
 <link rel="stylesheet" href="vendor/leaflet.css">
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
+<svg hidden>
+  <symbol id="i-locate" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></symbol>
+  <symbol id="i-swap" viewBox="0 0 24 24"><path d="M8 4v16M8 4 4 8M8 4l4 4M16 20V4M16 20l4-4M16 20l-4-4"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.500C5 14.800 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.500"/><path d="M12 7v5l3.500 2"/></symbol>
+  <symbol id="i-map" viewBox="0 0 24 24"><path d="M9 4 3.500 6.500v13L9 17l6 3 5.500-2.500v-13L15 7 9 4zM9 4v13M15 7v13"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+</svg>
+
+<div id="stage">
+  <div id="map"></div>
+  <div id="cross" aria-hidden="true"><i></i><b></b></div>
+  <div id="zoom">
+    <button type="button" id="zin" data-label="zoomIn"><svg><use href="#i-plus"/></svg></button>
+    <button type="button" id="zout" data-label="zoomOut"><svg><use href="#i-minus"/></svg></button>
+    <button type="button" id="here" data-label="locate"><svg><use href="#i-locate"/></svg></button>
+  </div>
+</div>
+
 <header>
   <h1 data-t="title"></h1>
-  <button id="install" class="ghost" data-t="install"></button>
-  <select id="lang"></select>
+  <button type="button" id="menu" data-label="settings"><svg><use href="#i-menu"/></svg></button>
 </header>
-<div id="map"></div>
+
+<section id="pick" hidden>
+  <div class="ptop">
+    <button type="button" id="pback" data-label="cancel"><svg><use href="#i-back"/></svg></button>
+    <div><span id="ptitle"></span><strong id="pname" role="status"></strong><small id="psub"></small></div>
+  </div>
+  <button type="button" id="pok" class="go"></button>
+</section>
+
 <main>
   <form id="form" autocomplete="off">
-    <div class="field" data-side="from">
-      <i class="dot from"></i>
-      <label for="from" data-t="from"></label>
-      <input id="from" type="text" enterkeyhint="search" role="combobox" aria-expanded="false" aria-controls="list" data-ph="fromPh">
-      <button type="button" id="locate" class="icon" data-label="locate"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>
-    </div>
-    <div class="field" data-side="to">
-      <i class="dot to"></i>
-      <label for="to" data-t="to"></label>
-      <input id="to" type="text" enterkeyhint="search" role="combobox" aria-expanded="false" aria-controls="list" data-ph="toPh">
-      <button type="button" id="swap" class="icon" data-label="swap"><svg viewBox="0 0 24 24"><path d="M8 4v16M8 4 4 8M8 4l4 4M16 20V4M16 20l4-4M16 20l-4-4"/></svg></button>
+    <button type="button" id="sback" data-label="cancel"><svg><use href="#i-back"/></svg><span></span></button>
+    <div class="fields">
+      <div class="field" data-side="from">
+        <i class="dot from"></i>
+        <label for="from" data-t="from"></label>
+        <input id="from" type="text" enterkeyhint="search" role="combobox" aria-expanded="false" aria-controls="list" data-ph="fromPh">
+        <button type="button" id="locate" class="icon" data-label="locate"><svg><use href="#i-locate"/></svg></button>
+      </div>
+      <div class="field" data-side="to">
+        <i class="dot to"></i>
+        <label for="to" data-t="to"></label>
+        <input id="to" type="text" enterkeyhint="search" role="combobox" aria-expanded="false" aria-controls="list" data-ph="toPh">
+        <button type="button" id="swap" class="icon" data-label="swap"><svg><use href="#i-swap"/></svg></button>
+      </div>
     </div>
     <ul id="list" role="listbox" hidden></ul>
   </form>
+  <div id="tune" hidden></div>
   <p id="msg" role="status" hidden></p>
-  <fieldset id="traffic"><legend data-t="traffic"></legend><div class="seg"></div></fieldset>
   <section id="result" aria-live="polite"></section>
+  <fieldset id="traffic" hidden><legend data-t="traffic"></legend><div class="seg"></div></fieldset>
+  <section id="foot"></section>
 </main>
-<dialog id="dlg"><p></p><button data-t="ok"></button></dialog>
+
+<dialog id="dlg">
+  <h2 data-t="settings"></h2>
+  <label for="lang" data-t="lang"></label>
+  <select id="lang"></select>
+  <div id="inst"><button type="button" id="install" class="go" data-t="install"></button><p hidden></p></div>
+  <button type="button" id="close" data-t="ok"></button>
+</dialog>
 <div id="toast" role="status" hidden></div>
 <script src="vendor/leaflet.js"></script>
-<script type="module" src="app.js?v=4"></script>
+<script type="module" src="app.js?v=5"></script>
 </body>
 </html>

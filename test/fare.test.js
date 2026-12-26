@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CITIES, PLATFORMS, appUrl } from '../cities.js';
 import { distanceFare, quote, rank, cityAt, autoTraffic, localTime } from '../fare.js';
+import { pickAddress, address, round6 } from '../geo.js';
 import { dict } from '../i18n.js';
 const [bkk, tpe] = CITIES;
 const noonBKK = new Date('2026-12-26T05:00:00Z'), noonTPE = new Date('2026-12-26T04:00:00Z');
@@ -70,4 +71,21 @@ test('曼谷一般時段：估價範圍涵蓋一筆 36 公里的實際 Bolt 原�
   const b = quote(bkk, 35.9, 34, 'normal', noonBKK).rides.find(x => x.id === 'bolt');
   assert.ok(b.low < 336 && b.high > 336, `${b.low}-${b.high}`);
   assert.equal(b.mid, 275);
+});
+
+const f = (d, props) => ({ properties: props, geometry: { coordinates: [100.6, 13.81 + d / 111195] } }), at = { lat: 13.81, lon: 100.6 };
+test('反查地址：門牌優先，民宅和水道名稱不當地址', () => {
+  const canal = f(3, { osm_key: 'waterway', osm_value: 'canal', name: 'canal' });
+  const home = f(5, { osm_key: 'building', osm_value: 'house', name: 'บ้านคุณย่า', street: 'Soi 4' });
+  const house = f(20, { osm_key: 'place', osm_value: 'house', street: 'Soi Nak Niwat', housenumber: '37/62', countrycode: 'TH' });
+  const road = f(30, { osm_key: 'highway', osm_value: 'residential', name: 'Soi 6' });
+  assert.equal(pickAddress([canal, home, road, house], at).name, '37/62 Soi Nak Niwat');
+  const r = pickAddress([canal, home, road], at);
+  assert.equal(r.name, 'Soi 6'); assert.equal(r.near, 'บ้านคุณย่า');
+  assert.equal(pickAddress([canal], at), null); assert.equal(pickAddress([], at), null);
+  assert.equal(pickAddress([f(30, { osm_key: 'shop', osm_value: 'mall', name: 'Big Mall' }), house], at).name, 'Big Mall');
+});
+test('台灣門牌格式與座標精度', () => {
+  assert.equal(address({ street: '信義路五段', housenumber: '7', countrycode: 'TW' }), '信義路五段7號');
+  assert.deepEqual(round6({ lat: 13.81234567, lon: 100.6 }), { lat: 13.812346, lon: 100.6 });
 });
