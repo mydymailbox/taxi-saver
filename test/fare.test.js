@@ -16,7 +16,7 @@ test('Grab 曼谷分段費率', () => {
 test('曼谷跳表：10 公里 35 + 9×6.5', () => assert.equal(distanceFare(bkk.taxi, 10), 93.5));
 test('曼谷：Bolt 低於 Grab，Uber 無服務', () => {
   const q = quote(bkk, 10, 15, 'normal', noonBKK), r = rank(q.rides);
-  assert.equal(r.list[0].id, 'bolt'); assert.equal(r.list[0].price, 84); assert.equal(q.unavailable[0].id, 'uber');
+  assert.equal(r.list[0].id, 'bolt'); assert.equal(r.list[0].price, 101); assert.equal(q.unavailable[0].id, 'uber');
 });
 test('台北：Bolt 公布費率與最低車資', () => {
   const b = q => q.rides.find(x => x.id === 'bolt');
@@ -65,4 +65,9 @@ test('開啟 App 的連結帶入起訖點', () => {
   assert.match(intent, /^intent:\/\/action\/bookaride\?.*#Intent;scheme=taxify;package=ee\.mtakso\.client;S\.browser_fallback_url=https%3A.*;end$/);
   assert.match(appUrl(PLATFORMS.grab, a, b, 'desktop'), /^https:\/\/play\.google\.com/);
   assert.match(appUrl(PLATFORMS.uber, a, b, 'ios'), /^https:\/\/m\.uber\.com\/ul\//);
+});
+test('曼谷一般時段：估價範圍涵蓋一筆 36 公里的實際 Bolt 原價 ฿336', () => {
+  const b = quote(bkk, 35.9, 34, 'normal', noonBKK).rides.find(x => x.id === 'bolt');
+  assert.ok(b.low < 336 && b.high > 336, `${b.low}-${b.high}`);
+  assert.equal(b.mid, 275);
 });

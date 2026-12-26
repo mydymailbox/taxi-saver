@@ -42,11 +42,13 @@ export const CITIES = [
     box: [13.4, 100.2, 14.2, 101.0], tolls: true,
     // 路況係數：實際時間 ÷ 順暢時間（推估值）
     traffic: { quiet: 1.15, normal: 1.6, peak: 2.2 },
+    // 一般時段的公布費率偏低：一筆約 36 公里的 Bolt 實際原價是公式的 1.47 倍。只有單筆，所以估價小幅上調、範圍放寬
+    surge: { normal: [1, 1.2, 1.5] },
     fares: {
       grab: { service: 'GrabCar / JustGrab', confidence: 'official', rule: grabBangkok,
         source: 'https://www.grab.com/th/blog/pha-pi-du-withi-kar-reiyk-grab/' },
       // 多個來源指出 Bolt 比 Grab 便宜約 20–30%，取 Grab 公布費率的 0.8 倍
-      bolt: { service: 'Bolt / Economy', confidence: 'derived', rule: grabBangkok, scale: 0.8,
+      bolt: { service: 'Bolt / Economy', confidence: 'derived', rule: grabBangkok, scale: 0.8, note: 'boltTaxi',
         source: 'https://www.thailandstarterkit.com/transportation/grab-bolt-taxis-bangkok/' },
       uber: { unavailable: 'uberTH' },
     },

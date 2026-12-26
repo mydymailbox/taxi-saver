@@ -1,6 +1,6 @@
-import { CITIES, PLATFORMS, appUrl, storeUrl } from './cities.js?v=3';
-import { cityAt, localTime, autoTraffic, quote, rank, haversineKm } from './fare.js?v=3';
-import { LANGS, dict, pickLang, tr } from './i18n.js?v=3';
+import { CITIES, PLATFORMS, appUrl, storeUrl } from './cities.js?v=4';
+import { cityAt, localTime, autoTraffic, quote, rank, haversineKm } from './fare.js?v=4';
+import { LANGS, dict, pickLang, tr } from './i18n.js?v=4';
 
 const $ = s => document.querySelector(s);
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
@@ -252,6 +252,7 @@ function render() {
       el('div', { className: 'sub', textContent: x.actual != null ? '' : t('range', { a: money(x.low), b: money(x.high) }) + ' · ' + t(x.confidence) }),
       el('div', { className: 'act' }, el('label', {}, city.symbol, inp), openLink(x.id, 'open')));
     if (x.id !== best.id) card.append(openHint(x.id));
+    if (x.note) card.append(el('p', { className: 'hint', textContent: t(x.note) }));
     card.style.setProperty('--c', p.color); return card;
   });
   const taxi = el('div', { className: 'ride' },

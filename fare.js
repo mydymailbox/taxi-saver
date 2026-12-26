@@ -1,5 +1,5 @@
 // 車資計算（純函式，不碰畫面，方便測試）
-import { CITIES } from './cities.js?v=3';
+import { CITIES } from './cities.js?v=4';
 
 // App 叫車的動態加價（推估）：[低, 中, 高]
 export const SURGE = { quiet: [1, 1, 1.15], normal: [1, 1, 1.3], peak: [1.2, 1.5, 2.2] };
@@ -43,8 +43,8 @@ export function quote(city, km, freeMin, traffic, now = new Date()) {
   for (const [id, f] of Object.entries(city.fares)) {
     if (f.unavailable) { unavailable.push({ id, reason: f.unavailable }); continue; }
     const base = rideBase(f.rule, km, min, traffic) * (f.scale || 1);
-    const [low, mid, high] = SURGE[traffic].map(m => Math.round(base * m + extra));
-    rides.push({ id, service: f.service, confidence: f.confidence, source: f.source, low, mid, high });
+    const [low, mid, high] = (city.surge?.[traffic] || SURGE[traffic]).map(m => Math.round(base * m + extra));
+    rides.push({ id, service: f.service, confidence: f.confidence, source: f.source, note: f.note, low, mid, high });
   }
   let meter = city.taxi;
   for (const [day, change] of Object.entries(meter.from || {})) if (t.date >= day) meter = { ...meter, ...change };
