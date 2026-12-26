@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { CITIES, PLATFORMS, appUrl } from '../cities.js';
 import { distanceFare, quote, rank, cityAt, autoTraffic, localTime } from '../fare.js';
 import { pickAddress, address, round6 } from '../geo.js';
+import { readFileSync } from 'node:fs';
+import { build, display, skeleton } from '../search.js';
 import { dict } from '../i18n.js';
 const [bkk, tpe] = CITIES;
 const noonBKK = new Date('2026-12-26T05:00:00Z'), noonTPE = new Date('2026-12-26T04:00:00Z');
@@ -88,4 +90,21 @@ test('反查地址：門牌優先，民宅和水道名稱不當地址', () => {
 test('台灣門牌格式與座標精度', () => {
   assert.equal(address({ street: '信義路五段', housenumber: '7', countrycode: 'TW' }), '信義路五段7號');
   assert.deepEqual(round6({ lat: 13.81234567, lon: 100.6 }), { lat: 13.812346, lon: 100.6 });
+});
+
+test('同一地點用中、英、泰、日文都找得到', () => {
+  const rd = f => JSON.parse(readFileSync(new URL(`../data/${f}.json`, import.meta.url)));
+  const ix = build(rd('bkk'), rd('terms')), near = (a, lat, lon) => Math.hypot(a.lat - lat, a.lon - lon) < .003;
+  for (const [lat, lon, ...qs] of [
+    [13.7075, 100.506, '曼谷湄南河畔華美達廣場酒店', '曼谷湄南河畔华美达广场酒店', 'Ramada Plaza Menam Riverside', 'ラマダプラザ メナム リバーサイド', 'รามาดา พลาซา แม่น้ำ'],
+    [13.7438, 100.4885, '鄭王廟', 'Wat Arun', 'ワットアルン', 'วัดอรุณ'],
+    [13.7444, 100.5404, '四面佛', 'Erawan Shrine', 'エラワン廟', 'ศาลท้าวมหาพรหม'],
+    [13.7492, 100.5833, '曼谷醫院', 'Bangkok Hospital', 'バンコク病院', 'โรงพยาบาลกรุงเทพ']])
+    for (const q of qs) assert.ok(ix.find(q).slice(0, 3).some(r => near(r, lat, lon)), q);
+  assert.deepEqual(ix.find('zzqqxx'), []); assert.deepEqual(ix.find('!!'), []);
+  assert.equal(ix.english('曼谷半島酒店'), 'bangkok peninsula hotel');
+});
+test('發音骨架與顯示名稱', () => {
+  assert.equal(skeleton('ラマダ'), skeleton('ramada')); assert.equal(skeleton('รามาดา'), skeleton('ramada'));
+  assert.equal(display(['อโศก', 'Asok', 'アソーク駅'], 'zh-Hant').label, 'Asok'); assert.equal(display(['อโศก', 'Asok'], 'th').label, 'อโศก');
 });

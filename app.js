@@ -1,7 +1,8 @@
-import { CITIES, PLATFORMS, appUrl, storeUrl } from './cities.js?v=5';
-import { cityAt, localTime, autoTraffic, quote, rank, haversineKm } from './fare.js?v=5';
-import { LANGS, dict, pickLang, tr } from './i18n.js?v=5';
-import { metres, round6, photonLabel, pickAddress } from './geo.js?v=5';
+import { CITIES, PLATFORMS, appUrl, storeUrl } from './cities.js?v=6';
+import { cityAt, localTime, autoTraffic, quote, rank, haversineKm } from './fare.js?v=6';
+import { LANGS, dict, pickLang, tr } from './i18n.js?v=6';
+import { display } from './search.js?v=6';
+import { metres, round6, photonLabel, pickAddress } from './geo.js?v=6';
 
 const $ = s => document.querySelector(s);
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
@@ -188,7 +189,7 @@ function choose(o) { if (o.run) return o.run(); const s = side; if (!o.point.pla
 // 最近選過的地點只存在這支手機
 function recent() { try { return JSON.parse(localStorage.getItem('recent') || '[]').filter(o => Number.isFinite(o.point?.lat) && Number.isFinite(o.point?.lon) && typeof o.label === 'string'); } catch { return []; } }
 function remember({ label, sub, point }) {
-  try { localStorage.setItem('recent', JSON.stringify([{ label, sub, point: { lat: point.lat, lon: point.lon, name: point.name }, recent: true }, ...recent().filter(o => o.label !== label || o.sub !== sub)].slice(0, 5))); } catch {}
+  try { localStorage.setItem('recent', JSON.stringify([{ label, sub, point: { lat: point.lat, lon: point.lon, name: point.name, app: point.app }, recent: true }, ...recent().filter(o => o.label !== label || o.sub !== sub)].slice(0, 5))); } catch {}
 }
 const starters = () => [...recent(), ...local('')];
 // 離開搜尋：收起清單，把沒選定的文字還原
@@ -204,23 +205,49 @@ const local = q => {
   return cs.flatMap(c => c.places).filter(p => !q || p.slice(0, 4).some(x => x.toLowerCase().includes(n)))
     .map(p => ({ label: p[langIdx()], point: { lat: p[4], lon: p[5], place: p } }));
 };
-async function search(q) {
-  const seq = ++searchSeq, near = local(q).slice(0, 4), ref = pts.from || gps, [lat, lon] = ref ? [ref.lat, ref.lon] : home().center;
+// 離線索引在背景執行緒搜尋；第一次點搜尋欄時才下載
+let worker, jobs = new Map(), jobId = 0;
+function ask(q) {
+  const c = home(), ref = pts.from || gps || { lat: c.center[0], lon: c.center[1] };
+  if (!worker) {
+    try { worker = new Worker('worker.js?v=6', { type: 'module' }); } catch { return Promise.resolve({ list: [], en: '' }); }
+    worker.onmessage = e => { jobs.get(e.data.id)?.(e.data); jobs.delete(e.data.id); };
+    worker.onerror = () => { for (const f of jobs.values()) f({ list: [], en: '' }); jobs.clear(); };
+  }
+  return new Promise(done => {
+    const id = ++jobId; jobs.set(id, done);
+    worker.postMessage({ id, city: c.id, q, near: { lat: ref.lat, lon: ref.lon }, extra: c.places.map(p => [p.slice(0, 4).join('|'), p[4] * 1e5, p[5] * 1e5, 9]) });
+  });
+}
+function fromIndex(r) {
+  const d = display(r.names, lang), c = home(), place = r.kind === 9 && c.places.find(p => Math.abs(p[4] - r.lat) < 1e-6 && Math.abs(p[5] - r.lon) < 1e-6);
+  return { label: d.label, sub: d.other, point: place ? { lat: r.lat, lon: r.lon, place } : { lat: r.lat, lon: r.lon, name: d.label, app: c.id === 'bkk' ? d.latin : r.names[0] } };
+}
+async function online(q) {
+  const ref = pts.from || gps, [lat, lon] = ref ? [ref.lat, ref.lon] : home().center;
   // 只找城市周邊約 150 公里，避免跳出外國同名地點
   const { box: [s, w, n, e] } = home(), bbox = [w - 1, s - 1.2, e + 1, n + 1.2].map(x => x.toFixed(2)).join(',');
-  showList(near, t('searching'));
-  try {
-    const d = await getJSON(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=10&lat=${lat}&lon=${lon}&bbox=${bbox}${photonLang()}`);
-    if (seq !== searchSeq) return;
-    const seen = new Set(), found = d.features.map(f => { const l = photonLabel(f), [x, y] = f.geometry.coordinates; return { label: l.name, sub: l.sub, point: { lat: y, lon: x, name: l.name } }; })
-      .filter(o => o.label && !seen.has(o.label + o.sub) && seen.add(o.label + o.sub));
-    const all = [...near, ...found];
-    showList(all, all.length ? '' : t('noResult'));
-  } catch {
-    if (seq !== searchSeq) return;
-    if (!navigator.onLine) return showList(near, t('offline'));
-    showList([...near, { label: t('searchAlt', { q }), run: () => searchAlt(q) }]);
-  }
+  const d = await getJSON(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=10&lat=${lat}&lon=${lon}&bbox=${bbox}${photonLang()}`);
+  return d.features.map(f => { const l = photonLabel(f), [x, y] = f.geometry.coordinates; return { label: l.name, sub: l.sub, point: { lat: y, lon: x, name: l.name } }; });
+}
+async function search(q) {
+  const seq = ++searchSeq, live = () => seq === searchSeq;
+  let mine = [], net = [], done = false, fail = false;
+  const draw = () => {
+    if (!live()) return;
+    const all = [];
+    for (const o of [...mine, ...net]) if (o.label && !all.some(x => x.label === o.label && metres(x.point, o.point) < 400)) all.push(o);
+    if (!done) return showList(all, t('searching'));
+    if (fail && !navigator.onLine) return showList(all, t('offline'));
+    if (fail && !all.length) return showList([{ label: t('searchAlt', { q }), run: () => searchAlt(q) }]);
+    showList(all.slice(0, 14), all.length ? '' : t('noResult'));
+  };
+  const idx = ask(q).then(r => { mine = r.list.map(fromIndex); draw(); return r; });
+  const web = online(q).then(l => { net = l; }, () => { fail = true; });
+  const [r] = await Promise.all([idx, web]);
+  // 原文找不到時，改用轉成英文的名稱再查一次
+  if (live() && !net.length && r.en && !fail) await online(r.en).then(l => { net = l; }, () => {});
+  done = true; draw();
 }
 // 備援：主要搜尋沒回應時，由使用者點選才查 Nominatim（該服務不允許邊打邊查）
 async function searchAlt(q) {
@@ -236,6 +263,7 @@ async function searchAlt(q) {
 for (const s of ['from', 'to']) {
   const inp = $('#' + s);
   inp.onfocus = () => {
+    ask('');
     if (side !== s || $('#list').hidden) { side = s; inp.select(); showList(starters(), '', t(recent().length ? 'recentPop' : 'popular')); }
     // 等點擊事件結束再改版面，避免 iOS 點到位移後的元素
     clearTimeout(finish.h); finish.h = setTimeout(() => { document.body.classList.add('searching'); scrollTo(0, 0); }, 80);
@@ -243,8 +271,8 @@ for (const s of ['from', 'to']) {
   inp.oninput = () => {
     clearTimeout(timer); searchSeq++; const q = inp.value.trim();
     if (!q) { if (pts[s]) { pts[s] = null; route = null; actual = {}; chosen = null; routeSeq++; busy = false; msg(null); drawMap(); render(); } return showList(starters(), '', t(recent().length ? 'recentPop' : 'popular')); }
-    showList(local(q).slice(0, 4), t('searching'));
-    if (q.length > 1) timer = setTimeout(() => search(q), 350); else showList(local(q));
+    if ($('#list li.head')) showList(local(q).slice(0, 4), t('searching'));
+    if (q.length > 1) timer = setTimeout(() => search(q), 300); else showList(local(q));
   };
   inp.onkeydown = e => {
     if (e.isComposing || e.keyCode === 229) return;   // 中文、日文輸入法選字中
@@ -294,7 +322,7 @@ const os = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform =
   : /Android/.test(navigator.userAgent) ? 'android' : 'desktop';
 
 // 給叫車 App 的名稱：常用地點用當地 App 找得到的寫法，沒有地址就給座標，不傳「我的位置」
-const appName = p => p.place ? p.place[p.lat > 20 ? 0 : 1] : p.name || `${p.lat}, ${p.lon}`;
+const appName = p => p.place ? p.place[p.lat > 20 ? 0 : 1] : p.app || p.name || `${p.lat}, ${p.lon}`;
 
 // 用真正的連結而不是程式跳轉，手機瀏覽器才會穩定地開啟 App
 function openLink(id, className) {
@@ -389,6 +417,7 @@ function render() {
   const src = el('p', { textContent: t('source') + ' ' });
   const links = [...q.rides.map(x => [PLATFORMS[x.id].name, x.source]), ['Taxi', q.taxi.source]];
   links.forEach(([n, href], i) => src.append(i ? ' · ' : '', el('a', { href, target: '_blank', rel: 'noopener', textContent: n })));
+  src.append(el('br'), '© OpenStreetMap contributors · Overture Maps Foundation');
   const sep = lang === 'zh-Hant' || lang === 'ja' ? '' : ' ';
   $('#foot').append(el('p', { textContent: [t('disclaimer'), city.tolls && t('tolls'), q.extra && t('extra', { x: money(q.extra) }), ...q.unavailable.map(u => t(u.reason) + (sep ? '.' : '。'))].filter(Boolean).join(sep) }), src);
 }
