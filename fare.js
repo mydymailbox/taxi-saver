@@ -1,5 +1,5 @@
 // 車資計算（純函式，不碰畫面，方便測試）
-import { CITIES } from './cities.js?v=7';
+import { CITIES } from './cities.js?v=8';
 
 // App 叫車的動態加價（推估）：[低, 中, 高]
 export const SURGE = { quiet: [1, 1, 1.15], normal: [1, 1, 1.3], peak: [1.2, 1.5, 2.2] };

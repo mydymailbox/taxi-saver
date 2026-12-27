@@ -8,84 +8,119 @@
 <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme:light)">
 <meta name="theme-color" content="#16181D" media="(prefers-color-scheme:dark)">
 <meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="format-detection" content="telephone=no">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <meta name="apple-mobile-web-app-title" content="省省吧">
+<link rel="apple-touch-startup-image" media="(device-width:375px) and (device-height:812px) and (-webkit-device-pixel-ratio:3)" href="icons/s375.png">
+<link rel="apple-touch-startup-image" media="(device-width:390px) and (device-height:844px) and (-webkit-device-pixel-ratio:3)" href="icons/s390.png">
+<link rel="apple-touch-startup-image" media="(device-width:393px) and (device-height:852px) and (-webkit-device-pixel-ratio:3)" href="icons/s393.png">
+<link rel="apple-touch-startup-image" media="(device-width:402px) and (device-height:874px) and (-webkit-device-pixel-ratio:3)" href="icons/s402.png">
+<link rel="apple-touch-startup-image" media="(device-width:428px) and (device-height:926px) and (-webkit-device-pixel-ratio:3)" href="icons/s428.png">
+<link rel="apple-touch-startup-image" media="(device-width:430px) and (device-height:932px) and (-webkit-device-pixel-ratio:3)" href="icons/s430.png">
+<link rel="apple-touch-startup-image" media="(device-width:440px) and (device-height:956px) and (-webkit-device-pixel-ratio:3)" href="icons/s440.png">
 <link rel="stylesheet" href="vendor/leaflet.css">
-<link rel="stylesheet" href="style.css?v=7">
+<link rel="stylesheet" href="style.css?v=8">
 </head>
-<body>
+<body data-view="home" data-base="home">
 <svg hidden>
   <symbol id="i-locate" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></symbol>
   <symbol id="i-swap" viewBox="0 0 24 24"><path d="M8 4v16M8 4 4 8M8 4l4 4M16 20V4M16 20l4-4M16 20l-4-4"/></symbol>
   <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="M9.500 6l6 6-6 6"/></symbol>
   <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
-  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.500C5 14.800 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s7-6.200 7-11.500A7 7 0 0 0 5 9.500C5 14.800 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/></symbol>
   <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.500"/><path d="M12 7v5l3.500 2"/></symbol>
   <symbol id="i-map" viewBox="0 0 24 24"><path d="M9 4 3.500 6.500v13L9 17l6 3 5.500-2.500v-13L15 7 9 4zM9 4v13M15 7v13"/></symbol>
   <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
   <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="i-find" viewBox="0 0 24 24"><circle cx="10.500" cy="10.500" r="6.500"/><path d="M15.500 15.500 21 21"/></symbol>
+  <symbol id="i-homeP" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8.500H14V14h-4v5.500H4z"/></symbol>
+  <symbol id="i-work" viewBox="0 0 24 24"><rect x="3.500" y="8" width="17" height="11.500" rx="2"/><path d="M9 8V5h6v3M3.500 13h17"/></symbol>
+  <symbol id="i-plane" viewBox="0 0 24 24"><path d="M10.500 13.500 3 11l1.500-1.500 7 .500 4.500-5c1-1 3-1.500 3.500-1s0 2.500-1 3.500l-5 4.500.500 7L12.500 20.500z"/></symbol>
+  <symbol id="i-car" viewBox="0 0 24 24"><path d="M4 16v-4l2-5.500h12l2 5.500v4zM4 12h16M6.500 16v2.500M17.500 16v2.500"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20l1-4.500L16.500 4 20 7.500 8.500 19z"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.500"/><path d="M12 11v5.500M12 7.500v.200"/></symbol>
+  <symbol id="i-meter" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="M8 10h8M8 15h3"/></symbol>
+  <symbol id="i-get" viewBox="0 0 24 24"><path d="M12 4v11M7.500 11l4.500 4.500 4.500-4.500M5 20h14"/></symbol>
+  <symbol id="i-out" viewBox="0 0 24 24"><path d="M8 16 17 7M9.500 7H17v7.500"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.500l4.500 4.500L19 7.500"/></symbol>
+  <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 3v12M8 6.500 12 3l4 3.500M8 10H6v11h12V10h-2"/></symbol>
+  <symbol id="i-addbox" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8.500v7M8.500 12h7"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
 </svg>
 
 <div id="stage">
   <div id="map"></div>
   <div id="cross" aria-hidden="true"><i></i><b></b></div>
   <div id="zoom">
-    <button type="button" id="zin" data-label="zoomIn"><svg><use href="#i-plus"/></svg></button>
-    <button type="button" id="zout" data-label="zoomOut"><svg><use href="#i-minus"/></svg></button>
-    <button type="button" id="here" data-label="locate"><svg><use href="#i-locate"/></svg></button>
+    <button type="button" id="zin" class="round" data-label="zoomIn"><svg><use href="#i-plus"/></svg></button>
+    <button type="button" id="zout" class="round" data-label="zoomOut"><svg><use href="#i-minus"/></svg></button>
+    <button type="button" id="here" class="round" data-label="locate"><svg><use href="#i-locate"/></svg></button>
   </div>
 </div>
 
-<header>
+<header id="top">
   <h1 data-t="title"></h1>
-  <button type="button" id="menu" data-label="settings"><svg><use href="#i-menu"/></svg></button>
+  <button type="button" id="menu" class="round" data-label="settings"><svg><use href="#i-menu"/></svg></button>
 </header>
 
-<section id="pick" hidden>
+<div id="trip">
+  <button type="button" class="round flat" data-back data-label="back"><svg><use href="#i-back"/></svg></button>
+  <div>
+    <button type="button" id="tripfrom"><i class="dot"></i><span id="tfrom"></span></button>
+    <button type="button" id="tripto"><i class="dot to"></i><span id="tto"></span></button>
+  </div>
+  <button type="button" id="swap" class="round flat" data-label="swap"><svg><use href="#i-swap"/></svg></button>
+</div>
+
+<main id="sheet">
+  <button type="button" id="grab" data-label="expand" aria-expanded="false"><i></i></button>
+  <div id="sbody">
+    <section id="home">
+      <h2 data-t="toPh"></h2>
+      <button type="button" id="where"><svg><use href="#i-find"/></svg><span data-t="whereHint"></span></button>
+      <button type="button" id="hfrom"><i class="dot"></i><span data-t="from"></span><b></b><svg><use href="#i-next"/></svg></button>
+      <div id="tiles"></div>
+      <div id="promo"><img src="icons/icon-192.png" alt="" width="46" height="46"><span><b data-t="promo"></b><small data-t="promoSub"></small><button type="button" data-t="promoGo"></button></span><button type="button" class="x" data-label="cancel"><svg><use href="#i-x"/></svg></button></div>
+      <h3 id="hhead"></h3>
+      <ul id="places" class="rows"></ul>
+    </section>
+    <section id="result">
+      <p id="msg" role="status" hidden></p>
+      <div id="rides" aria-live="polite"></div>
+    </section>
+  </div>
+</main>
+
+<section id="search">
+  <div class="bar"><button type="button" class="round flat" data-back data-label="back"><svg><use href="#i-back"/></svg></button><strong id="stitle"></strong></div>
+  <form id="form" autocomplete="off">
+    <div id="fields" class="fields">
+      <div class="field" data-side="from"><i class="dot"></i><input id="from" type="text" enterkeyhint="search" autocorrect="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="list" data-ph="fromPh" data-label="from"></div>
+      <div class="field" data-side="to"><i class="dot to"></i><input id="to" type="text" enterkeyhint="search" autocorrect="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="list" data-ph="toPh" data-label="to"></div>
+    </div>
+  </form>
+  <ul id="list" class="rows" role="listbox" hidden></ul>
+</section>
+
+<section id="pick">
   <div class="ptop">
-    <button type="button" id="pback" data-label="cancel"><svg><use href="#i-back"/></svg></button>
-    <div><span id="ptitle"></span><strong id="pname" role="status"></strong><small id="psub"></small></div>
+    <button type="button" class="round flat" data-back data-label="back"><svg><use href="#i-back"/></svg></button>
+    <div><small id="ptitle"></small><strong id="pname" role="status"></strong><small id="psub"></small></div>
   </div>
   <button type="button" id="pok" class="go"></button>
 </section>
 
-<main>
-  <form id="form" autocomplete="off">
-    <button type="button" id="sback" data-label="cancel"><svg><use href="#i-back"/></svg><span></span></button>
-    <div class="fields">
-      <div class="field" data-side="from">
-        <i class="dot from"></i>
-        <label for="from" data-t="from"></label>
-        <input id="from" type="text" enterkeyhint="search" role="combobox" aria-expanded="false" aria-controls="list" data-ph="fromPh">
-        <button type="button" id="locate" class="icon" data-label="locate"><svg><use href="#i-locate"/></svg></button>
-      </div>
-      <div class="field" data-side="to">
-        <i class="dot to"></i>
-        <label for="to" data-t="to"></label>
-        <input id="to" type="text" enterkeyhint="search" role="combobox" aria-expanded="false" aria-controls="list" data-ph="toPh">
-        <button type="button" id="swap" class="icon" data-label="swap"><svg><use href="#i-swap"/></svg></button>
-      </div>
-    </div>
-    <ul id="list" role="listbox" hidden></ul>
-  </form>
-  <div id="tune" hidden></div>
-  <p id="msg" role="status" hidden></p>
-  <section id="result" aria-live="polite"></section>
-  <fieldset id="traffic" hidden><legend data-t="traffic"></legend><div class="seg"></div></fieldset>
-  <section id="foot"></section>
-</main>
+<section id="settings">
+  <div class="bar"><button type="button" class="round flat" data-back data-label="back"><svg><use href="#i-back"/></svg></button><strong data-t="settings"></strong></div>
+  <div id="setbody"></div>
+</section>
 
-<dialog id="dlg">
-  <h2 data-t="settings"></h2>
-  <label for="lang" data-t="lang"></label>
-  <select id="lang"></select>
-  <div id="inst"><button type="button" id="install" class="go" data-t="install"></button><p hidden></p></div>
-  <button type="button" id="close" data-t="ok"></button>
-</dialog>
+<dialog id="dlg"></dialog>
 <div id="toast" role="status" hidden></div>
 <script src="vendor/leaflet.js"></script>
-<script type="module" src="app.js?v=7"></script>
+<script type="module" src="app.js?v=8"></script>
 </body>
 </html>
