@@ -1,5 +1,5 @@
 // 車資計算（純函式，不碰畫面，方便測試）
-import { CITIES } from './cities.js?v=8';
+import { CITIES } from './cities.js?v=9';
 
 // App 叫車的動態加價（推估）：[低, 中, 高]
 export const SURGE = { quiet: [1, 1, 1.15], normal: [1, 1, 1.3], peak: [1.2, 1.5, 2.2] };
@@ -53,10 +53,29 @@ export function quote(city, km, freeMin, traffic, now = new Date()) {
   return { min: Math.round(min), rides, unavailable, taxi, extra };
 }
 
-// actual：使用者填入的 App 實際報價 { uber: 120 }；有填就以實際價為準
-export function rank(rides, actual = {}) {
-  const list = rides.map(r => ({ ...r, actual: actual[r.id] > 0 ? actual[r.id] : null }))
-    .map(r => ({ ...r, price: r.actual ?? r.mid })).sort((a, b) => a.price - b.price);
+// 優惠券 {city, app, kind: 'p' 百分比 | 'a' 固定金額, value, max, rides, until}
+export const couponOff = (c, price) => Math.round(Math.min(price, c.kind === 'p' ? price * c.value / 100 : c.value, c.max || Infinity));
+export const usable = (coupons, city, date) => coupons.filter(c => c.city === city && (c.rides == null || c.rides > 0) && (!c.until || c.until >= date));
+
+// 連結格式：曼谷 Bolt 八折、最多 100、2 趟 → bkk.bolt.p20.100.2.2027-01-03；多張用 ~ 隔開，沒有的欄位填 0
+export function parseCoupons(text) {
+  return text.split('~').slice(0, 20).flatMap(x => {
+    const m = /^([a-z]+)\.([a-z]+)\.([pa])(\d{1,5})\.(\d{1,5})\.(\d{1,3})\.(0|\d{4}-\d\d-\d\d)$/.exec(x), city = m && CITIES.find(c => c.id === m[1]);
+    if (!city || !city.fares[m[2]] || city.fares[m[2]].unavailable || !+m[4] || (m[3] === 'p' && +m[4] > 100)) return [];
+    return [{ city: m[1], app: m[2], kind: m[3], value: +m[4], max: +m[5] || null, rides: +m[6] || null, until: m[7] === '0' ? null : m[7] }];
+  });
+}
+
+// actual：使用者填入的 App 實際報價 { uber: 120 }；有填就以實際價為準（已含折扣，不再套優惠券）
+// 每趟只能用一張券，挑折最多的那張
+export function rank(rides, actual = {}, coupons = []) {
+  const list = rides.map(r => ({ ...r, actual: actual[r.id] > 0 ? actual[r.id] : null })).map(r => {
+    if (r.actual != null) return { ...r, price: r.actual, off: 0 };
+    const coupon = coupons.filter(c => c.app === r.id).sort((a, b) => couponOff(b, r.mid) - couponOff(a, r.mid))[0];
+    if (!coupon) return { ...r, price: r.mid, off: 0 };
+    const off = couponOff(coupon, r.mid);
+    return { ...r, coupon, off, price: r.mid - off, low: r.low - couponOff(coupon, r.low), high: r.high - couponOff(coupon, r.high) };
+  }).sort((a, b) => a.price - b.price);
   const allActual = list.length > 0 && list.every(r => r.actual != null);
   const gap = list.length > 1 ? list[1].price - list[0].price : 0;
   return { list, allActual, gap, close: list.length > 1 && !allActual && gap / list[1].price < 0.1 };

@@ -33,3 +33,4 @@ Uber 的 API 條款禁止和競爭對手放在一起比價，Bolt 沒有叫車 A
 - 同時查 Photon；原文沒有結果時，再用轉換後的英文查一次。
 - 找不到某個中文譯名時，在 `tools/terms.txt` 加一行，再執行 `tools/build.py`。
 - 第一次搜尋會下載約 1.3 MB 的索引，之後使用快取。
+- 優惠券只存在使用者手機的 localStorage。`#coupons=bkk.bolt.p20.100.2.2027-01-03` 這種連結可以帶入優惠券（城市.平台.折扣.上限.趟數.到期日，多張用 `~` 隔開），格式見 `fare.js` 的 `parseCoupons`。

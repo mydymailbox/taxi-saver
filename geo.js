@@ -1,5 +1,5 @@
 // 地址文字與座標處理（純函式，方便測試）
-import { haversineKm } from './fare.js?v=8';
+import { haversineKm } from './fare.js?v=9';
 
 export const metres = (a, b) => haversineKm(a, b) * 1000;
 export const round6 = p => ({ ...p, lat: +(+p.lat).toFixed(6), lon: +(+p.lon).toFixed(6) });

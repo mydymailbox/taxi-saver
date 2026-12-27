@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CITIES, PLATFORMS, appUrl } from '../cities.js';
-import { distanceFare, quote, rank, cityAt, autoTraffic, localTime } from '../fare.js';
+import { distanceFare, quote, rank, cityAt, autoTraffic, localTime, parseCoupons, usable } from '../fare.js';
 import { pickAddress, address, round6 } from '../geo.js';
 import { readFileSync } from 'node:fs';
 import { build, display, skeleton } from '../search.js';
@@ -107,4 +107,22 @@ test('同一地點用中、英、泰、日文都找得到', () => {
 test('發音骨架與顯示名稱', () => {
   assert.equal(skeleton('ラマダ'), skeleton('ramada')); assert.equal(skeleton('รามาดา'), skeleton('ramada'));
   assert.equal(display(['อโศก', 'Asok', 'アソーク駅'], 'zh-Hant').label, 'Asok'); assert.equal(display(['อโศก', 'Asok'], 'th').label, 'อโศก');
+});
+
+test('優惠券：折最多的一張、上限、到期與趟數', () => {
+  const cs = parseCoupons('bkk.bolt.p20.100.2.2027-01-03~bkk.bolt.p14.120.5.2026-12-30~bkk.grab.a50.0.0.0');
+  assert.equal(cs.length, 3);
+  const ride = (id, mid) => ({ id, low: mid, mid, high: mid });
+  let r = rank([ride('bolt', 300), ride('grab', 280)], {}, cs);
+  assert.deepEqual(r.list.map(x => [x.id, x.price, x.off]), [['grab', 230, 50], ['bolt', 240, 60]]);
+  assert.equal(rank([ride('bolt', 700)], {}, cs).list[0].off, 100);
+  assert.equal(rank([ride('bolt', 1000)], {}, cs).list[0].coupon.value, 14);
+  r = rank([ride('bolt', 300)], { bolt: 250 }, cs);
+  assert.equal(r.list[0].price, 250);
+  assert.deepEqual(usable(cs, 'bkk', '2026-12-31').map(c => c.value), [20, 50]);
+  assert.equal(usable(cs, 'tpe', '2026-12-27').length, 0);
+  assert.equal(usable([{ ...cs[0], rides: 0 }], 'bkk', '2026-12-27').length, 0);
+});
+test('優惠券連結：格式不對的一律略過', () => {
+  for (const bad of ['bkk.uber.p20.0.0.0', 'xx.bolt.p20.0.0.0', 'bkk.bolt.p120.0.0.0', 'bkk.bolt.p0.0.0.0', '<img>', 'bkk.bolt.p20.0.0']) assert.deepEqual(parseCoupons(bad), []);
 });

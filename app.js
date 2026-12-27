@@ -1,8 +1,8 @@
-import { CITIES, PLATFORMS, appUrl, storeUrl } from './cities.js?v=8';
-import { cityAt, localTime, autoTraffic, quote, rank, haversineKm } from './fare.js?v=8';
-import { LANGS, dict, pickLang, tr } from './i18n.js?v=8';
-import { display } from './search.js?v=8';
-import { metres, round6, photonLabel, pickAddress } from './geo.js?v=8';
+import { CITIES, PLATFORMS, appUrl, storeUrl } from './cities.js?v=9';
+import { cityAt, localTime, autoTraffic, quote, rank, haversineKm, usable, parseCoupons } from './fare.js?v=9';
+import { LANGS, dict, pickLang, tr } from './i18n.js?v=9';
+import { display } from './search.js?v=9';
+import { metres, round6, photonLabel, pickAddress } from './geo.js?v=9';
 
 const $ = s => document.querySelector(s);
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids.filter(k => k != null && k !== false)); return n; };
@@ -35,6 +35,7 @@ function apply(v) {
   if ($('#dlg').open) $('#dlg').close();
   if (v === 'home' || v === 'result') { snap('mid', prev === v); render(); drawMap(); }
   if (v === 'settings') renderSettings();
+  if (v === 'coupons') renderCoupons();
 }
 function go(v, replace) { history[replace ? 'replaceState' : 'pushState']({ v }, ''); apply(v); }
 const back = () => history.back();
@@ -169,7 +170,7 @@ $('#pok').onclick = async () => {
 $('#zin').onclick = () => map.setZoomAround(map.getCenter(), map.getZoom() + 1);
 $('#zout').onclick = () => map.setZoomAround(map.getCenter(), map.getZoom() - 1);
 $('#here').onclick = async () => { const g = await locate($('#here')); if (g && picking) map.setView([g.lat, g.lon], 18, { animate: false }); };
-addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#dlg').open && ['pick', 'search', 'settings'].includes(view)) back(); });
+addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#dlg').open && ['pick', 'search', 'settings', 'coupons'].includes(view)) back(); });
 
 // ---------- 地點 ----------
 const nameOf = p => !p ? '' : p.place ? p.place[langIdx()] : p.name || t(p.key || 'pinned');
@@ -302,7 +303,7 @@ let worker, jobs = new Map(), jobId = 0;
 function ask(q) {
   const c = city(), ref = pts.from || gps || { lat: c.center[0], lon: c.center[1] };
   if (!worker) {
-    try { worker = new Worker('worker.js?v=8', { type: 'module' }); } catch { return Promise.resolve({ list: [], en: '' }); }
+    try { worker = new Worker('worker.js?v=9', { type: 'module' }); } catch { return Promise.resolve({ list: [], en: '' }); }
     worker.onmessage = e => { jobs.get(e.data.id)?.(e.data); jobs.delete(e.data.id); };
     worker.onerror = () => { for (const f of jobs.values()) f({ list: [], en: '' }); jobs.clear(); };
   }
@@ -469,7 +470,7 @@ function render() {
     return;
   }
   const c = cityAt(pts.from), level = traffic === 'auto' ? autoTraffic(localTime(c.tz)) : traffic;
-  const q = quote(c, route.km, route.min, level), r = rank(q.rides, actual), best = r.list[0], next = r.list[1];
+  const q = quote(c, route.km, route.min, level), mine = usable(coupons(), c.id, localTime(c.tz).date), r = rank(q.rides, actual, mine), best = r.list[0], next = r.list[1];
   const money = n => c.symbol + Math.round(n).toLocaleString('en-US');
   const mixed = !r.allActual && r.list.some(x => x.actual != null), sel = r.list.find(x => x.id === chosen) || best;
   render.now = { q, r, c, money, sel };
@@ -479,8 +480,9 @@ function render() {
     const n = el('button', { type: 'button', className: 'ride' + (x === sel ? ' on' : ''), onclick: () => { chosen = x.id; render(); } },
       el('span', { className: 'logo', textContent: p.name[0] }),
       el('span', {}, el('b', {}, p.name, x === best && next && r.gap ? el('i', { textContent: t(r.allActual ? 'cheapestReal' : mixed ? 'cheapestMix' : 'cheapestEst') }) : null),
-        el('small', { textContent: x === best && next ? (r.gap ? t(r.allActual ? 'saveReal' : 'save', { p: PLATFORMS[next.id].name, x: money(r.gap) }) : t('same')) : x.service })),
-      el('span', { className: 'price' }, (x.actual == null ? '~' : '') + money(x.price), el('small', { textContent: t(x.actual != null ? 'realTag' : 'est') })));
+        x.off && !(x === best && next) ? null : el('small', { textContent: x === best && next ? (r.gap ? t(r.allActual ? 'saveReal' : 'save', { p: PLATFORMS[next.id].name, x: money(r.gap) }) : t('same')) : x.service }),
+        x.off ? el('small', { className: 'cut', textContent: t('couponCut', { x: money(x.off) }) }) : null),
+      el('span', { className: 'price' }, (x.actual == null ? '~' : '') + money(x.price), el('small', {}, x.off ? el('s', { textContent: money(x.mid) }) : null, x.off ? ' ' : null, t(x.actual != null ? 'realTag' : 'est'))));
     n.dataset.id = x.id; n.setAttribute('aria-pressed', x === sel); n.style.setProperty('--c', p.color); return n;
   });
   const off = route.snap && [['from', route.snap[0]], ['to', route.snap[1]]].find(([s, d]) => d > 80 && !pts[s].place);
@@ -488,11 +490,12 @@ function render() {
   const p = PLATFORMS[sel.id];
   box.replaceChildren(
     el('h2', {}, t('choose'), el('small', { textContent: t('trip', { km: route.km.toFixed(1), min: q.min }) })), ...rides,
-    openLink(sel.id), openHint(sel.id),
+    openLink(sel.id), sel.off ? el('p', { className: 'hint cut', textContent: t('couponUse', { p: p.name, c: couponName(sel.coupon) }) }) : '', openHint(sel.id),
     r.close && el('p', { className: 'hint', textContent: t('close') }) || '',
     pts.from.acc > 50 ? el('button', { type: 'button', className: 'hint warn', textContent: t('weakTap', { m: pts.from.acc }), onclick: () => openPick('from') }) : '',
     off ? el('button', { type: 'button', className: 'hint warn', textContent: t('offRoad', { p: t(off[0]), x: dist(off[1]) }), onclick: () => openPick(off[0]) }) : '',
     el('ul', { className: 'rows' },
+      tap('tag', t('coupons'), mine.length ? t('couponN', { n: mine.length }) : t('add'), () => go('coupons')),
       tap('edit', t('realRow', { p: p.name }), sel.actual != null ? money(sel.actual) : '', () => askPrice(sel.id)),
       tap('car', t('traffic'), t(traffic) + (traffic === 'auto' ? `・${t(level)}` : ''), pickTraffic),
       tap('pin', t('tuneFrom'), '', () => openPick('from')), tap('pin', t('tuneTo'), '', () => openPick('to'))),
@@ -534,6 +537,53 @@ function explain() {
     el('p', { textContent: [t('disclaimer'), c.tolls && t('tolls'), q.extra && t('extra', { x: money(q.extra) }), ...q.unavailable.map(u => t(u.reason) + (sep ? '.' : '。'))].filter(Boolean).join(sep) }), src, doneBtn());
 }
 
+// ---------- 優惠券：只存在這支手機 ----------
+const coupons = () => store.get('coupons', []).filter(c => CITIES.some(x => x.id === c.city && x.fares[c.app]) && c.value > 0);
+const cash = (c, n) => CITIES.find(x => x.id === c.city).symbol + n;
+const couponName = c => c.kind === 'p' ? t(c.max ? 'offPctMax' : 'offPct', { v: c.value, m: cash(c, c.max) }) : t('offCash', { m: cash(c, c.value) });
+const couponSub = c => [c.rides && t('ridesLeft', { n: c.rides }), c.until && t('untilDay', { d: c.until.slice(5).replace('-', '/') })].filter(Boolean).join(' · ');
+const couponRow = c => [el('span', { className: 'logo', textContent: PLATFORMS[c.app].name[0], style: `--c:${PLATFORMS[c.app].color}` }), el('span', {}, el('b', { textContent: `${PLATFORMS[c.app].name}  ${couponName(c)}` }), el('small', { textContent: couponSub(c) }))];
+function renderCoupons() {
+  const all = coupons(), save = list => { store.set('coupons', list); renderCoupons(); };
+  const live = c => usable([c], c.city, localTime(CITIES.find(x => x.id === c.city).tz).date).length > 0;
+  $('#cpbody').replaceChildren(
+    el('p', { className: 'src', textContent: t(all.length ? 'couponHelp' : 'couponNone') }),
+    ...(all.length ? [el('ul', { className: 'rows' }, ...all.map((c, i) => el('li', { className: 'cp' + (live(c) ? '' : ' off') }, ...couponRow(c),
+      live(c) && c.rides ? el('button', { type: 'button', className: 'del', textContent: t('usedOne'), onclick: () => save(all.map((x, j) => j === i ? { ...x, rides: x.rides - 1 } : x).filter(x => x.rides !== 0)) }) : live(c) ? null : el('em', { textContent: t('expired') }),
+      el('button', { type: 'button', className: 'del', textContent: t('remove'), onclick: () => save(all.filter((_, j) => j !== i)) }))))] : []),
+    el('button', { type: 'button', className: 'go', textContent: t('couponAdd'), onclick: addCoupon }));
+}
+function addCoupon() {
+  const c = city(), sel = (id, items) => el('select', { id }, ...items.map(([value, textContent]) => el('option', { value, textContent })));
+  const num = (id, ph) => el('input', { id, type: 'text', inputMode: 'numeric', placeholder: ph, autocomplete: 'off' });
+  const line = (k, n) => el('label', { className: 'line' }, el('span', { textContent: t(k) }), n);
+  const kind = sel('ckind', [['p', '%'], ['a', c.symbol]]), max = line('cpMax', num('cmax', t('optional')));
+  kind.onchange = () => { max.hidden = kind.value === 'a'; };
+  const f = el('form', {}, line('cpApp', sel('capp', Object.keys(c.fares).filter(k => !c.fares[k].unavailable).map(k => [k, PLATFORMS[k].name]))),
+    line('cpKind', kind), line('cpValue', num('cval', '20')), max, line('cpRides', num('crides', t('optional'))),
+    line('cpUntil', el('input', { id: 'cuntil', type: 'date' })), el('button', { className: 'go', textContent: t('couponAdd') }));
+  const int = id => +$(id).value.replace(/\D/g, '') || 0;
+  f.onsubmit = e => {
+    e.preventDefault();
+    const [n] = parseCoupons([c.id, $('#capp').value, kind.value + int('#cval'), kind.value === 'p' ? int('#cmax') : 0, int('#crides'), $('#cuntil').value || 0].join('.'));
+    if (!n) return $('#cval').focus();
+    store.set('coupons', [...coupons(), n]); closeDlg(); renderCoupons();
+  };
+  modal(t('couponAdd'), f, doneBtn(t('cancel')));
+}
+// 從連結加入優惠券：內容放在 # 後面，不會傳到伺服器；先給使用者看過再存
+function importCoupons() {
+  const m = /^#coupons=(.+)/.exec(location.hash); if (!m) return;
+  history.replaceState({ v: view }, '', location.pathname + location.search);
+  const list = parseCoupons(m[1]); if (!list.length) return;
+  modal(t('couponImport', { n: list.length }), el('ul', { className: 'rows' }, ...list.map(c => el('li', { className: 'cp' }, ...couponRow(c)))),
+    el('button', { type: 'button', className: 'go', textContent: t('couponSave'), onclick: () => {
+      const key = c => JSON.stringify([c.city, c.app, c.kind, c.value, c.max]), keys = list.map(key);
+      store.set('coupons', [...coupons().filter(c => !keys.includes(key(c))), ...list]); closeDlg(); go('coupons');
+    } }), doneBtn(t('cancel')));
+}
+addEventListener('hashchange', importCoupons);
+
 // ---------- 設定與安裝 ----------
 function renderSettings() {
   const group = (head, ...items) => [el('h3', { textContent: head }), el('ul', { className: 'rows' }, ...items)];
@@ -542,6 +592,7 @@ function renderSettings() {
   $('#setbody').replaceChildren(
     ...group(t('lang'), ...Object.entries(LANGS).map(([k, v]) => { const b = el('button', { type: 'button', onclick: () => { lang = k; store.lang(k); applyLang(); renderSettings(); } }, el('span', { textContent: v, lang: k }), k === lang ? icon('check') : null); b.setAttribute('aria-pressed', k === lang); return el('li', {}, b); })),
     ...group(t('myPlaces'), place('homeP'), place('work'), recent().length ? el('li', {}, el('button', { type: 'button', onclick: () => { store.set('recent', []); renderSettings(); toast(t('cleared')); } }, icon('clock'), el('span', { textContent: t('clearRecent') }))) : null),
+    el('ul', { className: 'rows' }, el('li', {}, el('button', { type: 'button', onclick: () => go('coupons') }, icon('tag'), el('span', { textContent: t('coupons') }), icon('next')))),
     ...(standalone ? [] : group('', el('li', {}, el('button', { type: 'button', onclick: install }, icon('get'), el('span', { textContent: t('install') }), icon('next')))).slice(1)),
     el('p', { className: 'src' }, t('disclaimer'), el('br'), '© OpenStreetMap contributors · Overture Maps Foundation'));
 }
@@ -564,6 +615,6 @@ function applyLang() {
   msg(msgKey); render();
 }
 history.replaceState({ v: 'home' }, '');
-applyLang(); apply('home');
+applyLang(); apply('home'); importCoupons();
 // 之前已允許定位就直接帶入上車點；沒允許過則等使用者選目的地時再問
 navigator.permissions?.query({ name: 'geolocation' }).then(p => { if (p.state === 'granted' && !pts.from) return locate().then(g => { if (g && !pts.from && view === 'home') here(g); }); }).catch(() => {});

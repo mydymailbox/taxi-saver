@@ -21,7 +21,7 @@
 <link rel="apple-touch-startup-image" media="(device-width:430px) and (device-height:932px) and (-webkit-device-pixel-ratio:3)" href="icons/s430.png">
 <link rel="apple-touch-startup-image" media="(device-width:440px) and (device-height:956px) and (-webkit-device-pixel-ratio:3)" href="icons/s440.png">
 <link rel="stylesheet" href="vendor/leaflet.css">
-<link rel="stylesheet" href="style.css?v=8">
+<link rel="stylesheet" href="style.css?v=9">
 </head>
 <body data-view="home" data-base="home">
 <svg hidden>
@@ -48,6 +48,7 @@
   <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.500l4.500 4.500L19 7.500"/></symbol>
   <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 3v12M8 6.500 12 3l4 3.500M8 10H6v11h12V10h-2"/></symbol>
   <symbol id="i-addbox" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8.500v7M8.500 12h7"/></symbol>
+  <symbol id="i-tag" viewBox="0 0 24 24"><path d="M4 7h16v3.500a2 2 0 0 0 0 3.500V17H4v-3a2 2 0 0 0 0-3.500zM14 7v10"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
 </svg>
 
@@ -118,9 +119,14 @@
   <div id="setbody"></div>
 </section>
 
+<section id="coupons">
+  <div class="bar"><button type="button" class="round flat" data-back data-label="back"><svg><use href="#i-back"/></svg></button><strong data-t="coupons"></strong></div>
+  <div id="cpbody"></div>
+</section>
+
 <dialog id="dlg"></dialog>
 <div id="toast" role="status" hidden></div>
 <script src="vendor/leaflet.js"></script>
-<script type="module" src="app.js?v=8"></script>
+<script type="module" src="app.js?v=9"></script>
 </body>
 </html>
